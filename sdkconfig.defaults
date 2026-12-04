@@ -9,3 +9,16 @@ CONFIG_IDF_TARGET="esp32s3"
 # are inputs and the ESP32 never drives the roaster UART. Select full control in
 # `make menuconfig` -> Cubean UART interface -> Operating mode.
 CONFIG_CUBEAN_UART_MODE_MONITOR=y
+
+# Bluetooth LE (NimBLE host) powers the Nordic UART Service used by HiBean /
+# Artisan in TC4 mode. The BLE bridge is started from app_main by default; turn
+# it off in `make menuconfig` -> Cubean BLE stream (HiBean) if only the UART
+# bring-up is wanted. QEMU does not emulate Bluetooth; sdkconfig.qemu.defaults
+# turns this back off for the emulated build.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+CONFIG_BT_NIMBLE_GATT_SERVER=y
+CONFIG_CUBEAN_BLE_ENABLE=y
+

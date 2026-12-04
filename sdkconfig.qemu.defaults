@@ -18,3 +18,8 @@ CONFIG_CUBEAN_UART_ENABLE_DEMO=y
 CONFIG_CUBEAN_UART_TRANSPORT_SERIAL=y
 CONFIG_CUBEAN_UART_MODE_MONITOR=y
 CONFIG_CUBEAN_UART_PORT=1
+
+# QEMU does not emulate the Bluetooth controller/host. Keep Bluetooth off so the
+# sdkconfig.defaults BT settings do not leak into the emulated build; the
+# BLE stream component then compiles its stub implementation.
+# CONFIG_BT_ENABLED is not set

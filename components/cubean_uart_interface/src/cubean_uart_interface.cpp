@@ -5,6 +5,7 @@
 
 #include <memory>
 
+#include "mock_uart_transport.hpp"
 #include "uart_transport.hpp"
 
 namespace cubean
@@ -16,6 +17,8 @@ std::unique_ptr<CubeanUartInterface> CubeanUartInterface::create(const CubeanUar
     {
     case Transport::SerialPort:
         return std::make_unique<QemuUartInterface>();
+    case Transport::Mock:
+        return std::make_unique<MockUartInterface>();
     case Transport::Pins:
     default:
         return std::make_unique<HardwareUartInterface>();

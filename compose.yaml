@@ -23,16 +23,41 @@ services:
     group_add:
       - dialout
 
-  # Same environment plus the roaster's USB-serial/JTAG device, for
-  # `idf.py flash` and `idf.py monitor`.
-  #   docker compose --profile flash run --rm flash idf.py -p /dev/ttyACM0 flash monitor
+  # Flash / monitor the roaster over its USB-serial/JTAG port.
+  #   docker compose --profile flash run --rm flash python -m esptool \
+  #     --chip esp32s3 --port /dev/ttyACM0 write-flash @flash_args
+  #
+  # This service does *not* extend `idf`: flashing only needs esptool and the
+  # serial monitor, so the "flash" Dockerfile stage is used instead of the
+  # ~9 GB build image. The engine running it must be able to see the host USB
+  # device; Docker Desktop's engine lives in a VM where /dev/ttyACM0 does not
+  # exist, hence the Makefile's device targets use the native engine.
   flash:
-    extends:
-      service: idf
     profiles:
       - flash
+    build:
+      context: .
+      target: flash
+      args:
+        ESPTOOL_VERSION: ${ESPTOOL_VERSION:-5.6.0}
+        ESP_IDF_MONITOR_VERSION: ${ESP_IDF_MONITOR_VERSION:-1.10.0}
+    image: cubean-esp32-flasher:${IDF_VERSION:-v6.1.1}
+    # Same directory `idf.py flash` works from: resolves @flash_args and the ELF.
+    working_dir: /project/build
+    user: ${HOST_UID:-1000}:${HOST_GID:-1000}
+    tty: true
+    stdin_open: true
+    environment:
+      HOME: /tmp
+    volumes:
+      - .:/project
     devices:
       - ${PORT:-/dev/ttyACM0}:${PORT:-/dev/ttyACM0}
+    group_add:
+      # The node keeps the gid that owns ${PORT} on the host (plugdev/46 on
+      # Debian/Ubuntu, dialout/20 elsewhere); without it the non-root user in
+      # this image gets EACCES.
+      - ${DEVICE_GID:-20}
 
 volumes:
   ccache:

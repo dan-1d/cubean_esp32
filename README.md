@@ -26,7 +26,7 @@ The Bluetooth LE data stream must encapsulate the underlying wire protocol betwe
 
 ## Protocols between Roast Controller and System Controller
 The Cubean ESP32 System Controller supports the following protocols
-- Kaleido / HiBean via Bluetooth LE
+- TC4-style (HiBean) via Bluetooth LE
 - MQTT via Bluetooth LE software bridge
 
 ## Electrical Connections
@@ -87,8 +87,8 @@ ESP-IDF **v6.1.1** (latest stable) is used within a Docker container to build th
 The container is based on Espressif's official `espressif/idf:v6.1.1` image (Ubuntu 24.04, toolchains and Python environment preinstalled). A multi-stage build keeps the core toolchain in a separate stage, so re-building the leaf build container (extra tooling, user mapping) never re-downloads or re-builds the ESP-IDF toolchain.
 
 Layout:
-- `Dockerfile`: stage `idf` (Espressif image, core dependencies) → stage `dev` (non-root user matching the host UID/GID, `clang-format`/`clang-tidy`, ccache).
-- `compose.yaml`: `idf` service for build/configure, `flash` service (profile `flash`) that also maps the USB-serial/JTAG device.
+- `Dockerfile`: stage `idf` (Espressif image, core dependencies) → stage `dev` (non-root user matching the host UID/GID, `clang-format`/`clang-tidy`, ccache) and a separate stage `flash` (esptool + serial monitor, used only for `make flash`/`make monitor`).
+- `compose.yaml`: `idf` service for build/configure, `flash` service (profile `flash`) that maps the USB-serial/JTAG device and runs the small `flash` stage.
 - `Makefile`: thin wrappers around `idf.py` inside the container.
 
 Quick start:
@@ -104,6 +104,99 @@ make shell                 # arbitrary work inside the environment
 ```
 
 `make help` lists all targets. The ccache directory lives in a named Docker volume, so rebuilds are fast even across containers; the image sets `CCACHE_COMPILERCHECK=content` because Docker reports unstable toolchain mtimes, which would otherwise force a 100% cache miss on every build.
+
+### Flashing over USB
+
+The firmware is flashed through the ESP32-S3's USB-serial/JTAG port. Flashing
+does not need the ESP-IDF toolchain: `make build` already writes
+`build/flash_args` (offsets plus flash mode/frequency/size) and the port is a
+plain serial port to `esptool`. The `flash` compose service therefore runs a
+separate `flash` Dockerfile stage (`python:3.14-slim` + `esptool` +
+`esp-idf-monitor`, ~200 MB) instead of the ~9 GB build image, so the Docker
+engine that owns the USB device never needs a copy of the toolchain. Builds stay
+wherever your active `docker` context points; the two versions
+(`ESPTOOL_VERSION`, `ESP_IDF_MONITOR_VERSION`) are pinned to the ones shipped
+inside `espressif/idf:${IDF_VERSION}` and must be bumped together with it. The
+flasher image is built automatically in the device engine on first use (the
+`python:3.14-slim` base is usually already cached).
+
+Two host-side conditions must hold:
+
+1. **The engine must see the device.** Docker Desktop (and any other engine that
+   runs in a VM) has no access to the host's `/dev/ttyACM0`; `make flash` then
+   fails with `error gathering device information while adding custom device
+   "/dev/ttyACM0": no such file or directory`. The device targets therefore use
+   the native engine by default (`DEVICE_CONTEXT=default`), independent of the
+   `docker` context that is active for builds. Point `DEVICE_CONTEXT` at another
+   context if your daemon listens elsewhere:
+
+   ```sh
+   make flash DEVICE_CONTEXT=default   # the default; override when needed
+   ```
+
+2. **The container user must own the port's group.** The device node keeps the
+   gid that owns it on the host (`plugdev`/46 on Debian/Ubuntu, `dialout`/20
+   elsewhere), so the Makefile derives the gid from `$(PORT)` and adds it via
+   `group_add` (`DEVICE_GID`). Override it only for unusual setups:
+
+   ```sh
+   make flash DEVICE_GID=20
+   ```
+
+`PORT`, `DEVICE_GID`, `DEVICE_CONTEXT` and `HOST_UID`/`HOST_GID` are forwarded to
+compose, so `make flash PORT=/dev/ttyUSB0` maps and uses the right node, and files
+the containers write stay owned by you. `make check-port` validates all of the
+above before anything starts.
+
+`make flash` builds first (same as `idf.py flash`), then runs
+`esptool --before=default-reset --after=hard-reset write-flash @flash_args` in
+`build/`. `make monitor` runs `esp_idf_monitor` on the same ELF; logs and panic
+messages are decoded by the firmware, but stack-address symbolication needs the
+`xtensa-esp32s3-elf` toolchain, which the small flasher image does not ship.
+
+
+## BLE bring-up without the roaster (dummy mode)
+
+If a BLE scanner does not see the device, isolate Bluetooth from the roaster
+link. With `CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` the firmware starts the
+NUS/TC4-HiBean bridge on a synthetic bean-temperature profile
+(`Transport::Mock`) instead of the Cubean UART, so the roaster peripheral and
+GPIO19/20 (shared with the ESP32-S3 USB-Serial/JTAG console) are never touched.
+The device advertises and streams dummy status lines regardless of the UART
+bring-up.
+
+Enable it in `make menuconfig`:
+
+- *Cubean BLE stream (HiBean)* → **Feed dummy roaster data over BLE (no UART,
+  BLE bring-up)** and, for host logging, Component config → *ESP System
+  Settings* → **Channel for console output** → *USB Serial/JTAG Controller*
+  (this frees UART0 and routes logs to `/dev/ttyACM0`).
+
+For a fresh configuration you can apply `sdkconfig.ble-demo.defaults`
+(e.g. concatenate it onto `sdkconfig.defaults`) instead of using menuconfig.
+Build, flash and monitor as usual:
+
+```sh
+make build
+make flash-monitor
+```
+
+Expected output on the USB console, then the device should appear in a BLE
+scanner as `CUBEAN_ESP32` (or the configured `CONFIG_CUBEAN_BLE_DEVICE_NAME`):
+
+```
+I (xxx) cubean_mock: mock roaster started (no UART, 200 ms between frames)
+I (xxx) cubean_ble: NUS advertising as "CUBEAN_ESP32"
+I (xxx) cubean_hibean_app: HiBean/TC4 bridge started (BLE name "CUBEAN_ESP32", MTU 158, mode monitor-only, dummy roaster data)
+I (xxx) cubean_ble: central connected
+I (xxx) cubean_hibean: HiBean subscribed
+```
+
+Connect HiBean/Artisan in TC4 mode: the status lines (`0,<bean>,<env>,<heat>,<fan>`)
+carry the synthetic 80..260 °C profile, pushed every
+`CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS`. Commands from the client are accepted and
+logged (`cubean_mock: TX (mock) ...`) but never transmitted. The readings are a
+fixed profile, not measurements.
 
 
 ## Firmware Build System

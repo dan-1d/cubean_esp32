@@ -73,3 +73,23 @@ ENV IDF_GIT_SAFE_DIR=/project \
 USER dev
 WORKDIR /project
 CMD ["/bin/bash"]
+
+# ---- flasher: esptool + serial monitor only (runs in the device engine) -----
+# Flashing and monitoring do not need the toolchain: `idf.py build` already
+# produced build/flash_args, and the ESP32-S3's USB-serial/JTAG port is just a
+# serial port to esptool. This independent stage never builds the ESP-IDF
+# stages above, so it costs ~200 MB (python:3.14-slim + a few wheels) instead of
+# ~9 GB in the engine that owns the USB device. The versions are pinned to the
+# ones inside espressif/idf:${IDF_VERSION} (esptool 5.6.0, esp-idf-monitor
+# 1.10.0 for v6.1.1); bump them together with IDF_VERSION.
+FROM python:3.14-slim AS flash
+
+ARG ESPTOOL_VERSION=5.6.0
+ARG ESP_IDF_MONITOR_VERSION=1.10.0
+
+RUN pip install --no-cache-dir \
+      "esptool==${ESPTOOL_VERSION}" \
+      "esp-idf-monitor==${ESP_IDF_MONITOR_VERSION}"
+
+WORKDIR /project
+CMD ["/bin/bash"]

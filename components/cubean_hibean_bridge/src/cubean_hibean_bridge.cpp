@@ -1,0 +1,239 @@
+/*
+ * TC4/HiBean bridge implementation.
+ */
+#include "cubean_hibean_bridge.hpp"
+
+#include <string>
+
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+namespace cubean
+{
+namespace
+{
+const char *TAG = "cubean_hibean";
+} // namespace
+
+HibeanBridge::HibeanBridge(CubeanUartInterface &uart, BleStream &ble, const HibeanBridgeConfig &config)
+    : uart_(uart), ble_(ble), config_(config), handler_(config.curve)
+{
+    commanded_ = config_.initial_command;
+    unit_ = config_.unit;
+}
+
+HibeanBridge::~HibeanBridge()
+{
+    stop();
+}
+
+bool HibeanBridge::start()
+{
+    if (running_)
+    {
+        return true;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        commanded_ = config_.initial_command;
+        unit_ = config_.unit;
+    }
+
+    uart_.set_listener(this);
+    ble_.set_listener(this);
+    running_ = true;
+
+    if (config_.stream_status && config_.stream_interval_ms > 0)
+    {
+        TaskHandle_t handle = nullptr;
+        if (xTaskCreate(stream_task_entry, "cubean_hibean", 4096, this, 4, &handle) != pdPASS)
+        {
+            ESP_LOGE(TAG, "failed to create status stream task");
+        }
+        else
+        {
+            stream_task_ = handle;
+        }
+    }
+    return true;
+}
+
+void HibeanBridge::stop()
+{
+    running_ = false;
+    if (stream_task_ != nullptr)
+    {
+        vTaskDelay(pdMS_TO_TICKS(20));
+        vTaskDelete(reinterpret_cast<TaskHandle_t>(stream_task_));
+        stream_task_ = nullptr;
+    }
+    uart_.set_listener(nullptr);
+    ble_.set_listener(nullptr);
+}
+
+RoasterMetrics HibeanBridge::latest_metrics() const
+{
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    return latest_;
+}
+
+RoasterCommand HibeanBridge::snapshot_command() const
+{
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    return commanded_;
+}
+
+TemperatureUnit HibeanBridge::snapshot_unit() const
+{
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    return unit_;
+}
+
+void HibeanBridge::on_roaster_frame(const RoasterToControllerFrame &frame)
+{
+    const RoasterMetrics metrics = handler_.to_metrics(frame);
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    latest_ = metrics;
+    have_latest_ = true;
+}
+
+void HibeanBridge::on_control_frame(const ControllerToRoasterFrame &frame)
+{
+    // Monitor-only echo of the factory panel's control frame: not needed to
+    // serve HiBean, but useful for diagnostics.
+    ESP_LOGD(TAG, "panel>hw heat=%u fan=%u", static_cast<unsigned>(frame.heat), static_cast<unsigned>(frame.fan));
+}
+
+void HibeanBridge::on_command(const std::uint8_t *data, std::size_t len)
+{
+    if (data == nullptr || len == 0)
+    {
+        return;
+    }
+
+    // HiBean/Artisan may pack several CR/LF-terminated lines into one write.
+    std::size_t start = 0;
+    for (std::size_t i = 0; i <= len; ++i)
+    {
+        if (i == len || data[i] == '\r' || data[i] == '\n')
+        {
+            if (i > start)
+            {
+                handle_line(std::string_view(reinterpret_cast<const char *>(data + start), i - start));
+            }
+            start = i + 1;
+        }
+    }
+}
+
+void HibeanBridge::handle_line(std::string_view line)
+{
+    const std::optional<Tc4Command> parsed = parse_command(line);
+    if (!parsed.has_value())
+    {
+        ESP_LOGW(TAG, "unrecognised BLE command");
+        return;
+    }
+
+    switch (parsed->type)
+    {
+    case Tc4CommandType::Read:
+        publish_status();
+        return;
+
+    case Tc4CommandType::Channel:
+    {
+        const std::string response = format_channels();
+        ble_.notify(reinterpret_cast<const std::uint8_t *>(response.data()), response.size());
+        return;
+    }
+
+    case Tc4CommandType::Units:
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        unit_ = parsed->unit_cf == 'F' ? TemperatureUnit::Fahrenheit : TemperatureUnit::Celsius;
+        return;
+    }
+
+    case Tc4CommandType::PidEnable:
+    case Tc4CommandType::PidDisable:
+    case Tc4CommandType::PidSetpoint:
+    case Tc4CommandType::PidKp:
+    case Tc4CommandType::PidKi:
+    case Tc4CommandType::PidKd:
+    case Tc4CommandType::PidCombined:
+        // Recognised for compatibility; PID control is not implemented here.
+        ESP_LOGI(TAG, "PID command received (no PID layer attached)");
+        return;
+
+    default:
+    {
+        const RoasterCommand current = snapshot_command();
+        const std::optional<RoasterCommand> updated = to_roaster_command(*parsed, current);
+        if (!updated.has_value())
+        {
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> lock(state_mutex_);
+            commanded_ = *updated;
+        }
+        uart_.send(MetricHandler::to_frame(*updated));
+        return;
+    }
+    }
+}
+
+void HibeanBridge::publish_status()
+{
+    const RoasterMetrics metrics = latest_metrics();
+    const RoasterCommand commanded = snapshot_command();
+    const TemperatureUnit unit = snapshot_unit();
+
+    const std::string line = format_status(metrics, commanded, unit);
+    if (!line.empty())
+    {
+        ble_.notify(reinterpret_cast<const std::uint8_t *>(line.data()), line.size());
+    }
+}
+
+void HibeanBridge::on_subscribe(bool subscribed)
+{
+    ESP_LOGI(TAG, "HiBean %s", subscribed ? "subscribed" : "unsubscribed");
+    if (subscribed)
+    {
+        publish_status();
+    }
+}
+
+void HibeanBridge::on_connect()
+{
+    ESP_LOGI(TAG, "HiBean client connected");
+}
+
+void HibeanBridge::on_disconnect()
+{
+    ESP_LOGI(TAG, "HiBean client disconnected");
+}
+
+void HibeanBridge::stream_task_entry(void *arg)
+{
+    static_cast<HibeanBridge *>(arg)->stream_loop();
+}
+
+void HibeanBridge::stream_loop()
+{
+    while (running_)
+    {
+        vTaskDelay(pdMS_TO_TICKS(config_.stream_interval_ms));
+        if (running_ && ble_.ready())
+        {
+            publish_status();
+        }
+    }
+    vTaskDelete(nullptr);
+}
+
+} // namespace cubean

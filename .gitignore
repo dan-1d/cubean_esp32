@@ -6,6 +6,8 @@ sdkconfig
 sdkconfig.old
 sdkconfig.qemu
 sdkconfig.qemu.old
+sdkconfig.ble-demo
+sdkconfig.ble-demo.old
 *.bin
 *.elf
 *.map

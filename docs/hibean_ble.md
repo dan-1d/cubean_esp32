@@ -1,0 +1,80 @@
+# HiBean / TC4 over BLE
+
+HiBean (and Artisan in TC4 mode) control the roaster over a Bluetooth LE Nordic
+UART Service (NUS) using a small line-oriented ASCII dialect. This firmware
+implements that path with three components layered on top of the existing
+`cubean_uart_interface` and `cubean_metric_handler`:
+
+| Component | Responsibility |
+|---|---|
+| `cubean_ble_stream` | BLE configuration and the NUS GATT server; sends notifications |
+| `cubean_tc4_hibean` | Converts captured UART metrics to/from TC4/HiBean ASCII |
+| `cubean_hibean_bridge` | Wires the UART, metric handler, codec and BLE stream together |
+
+```
+ UART1 RX ──► cubean_uart_interface ──► cubean_metric_handler ─► RoasterMetrics
+                                                                     │
+                                     cubean_tc4_hibean::format_status│
+                                                                     ▼
+ HiBean ◄── NUS TX notify ◄── cubean_ble_stream::notify("0,BT,ET,heat,fan\r\n")
+   │
+   └──► NUS RX write ──► cubean_tc4_hibean::parse_command ──► RoasterCommand
+                                                            └──► uart.send()
+```
+
+`main/cubean_hibean_demo.cpp` performs the bring-up (guarded by
+`CONFIG_CUBEAN_BLE_ENABLE`).
+
+## BLE service (identical to the reference firmware)
+
+| Item | UUID |
+|---|---|
+| Service (NUS) | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` |
+| RX characteristic (WRITE / WRITE_NR) | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` |
+| TX characteristic (READ / NOTIFY) | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` |
+
+Notifications are chunked to `MTU - 3` bytes. Inbound writes are copied into a
+FreeRTOS queue and dispatched from a dedicated task, mirroring the reference
+firmware's `MyCallbacks` + `processBleQueueBurst()`.
+
+## TC4/HiBean ASCII format
+
+| Direction | Data |
+|---|---|
+| Status (reply to `READ`) | `0,<BT>,<ET>,<heat>,<fan>\r\n` |
+| Channels (reply to `CHAN`) | `# Active channels set to 2100\r\n` |
+
+Commands (case-insensitive): `READ`, `CHAN`, `UNITS;<C|F>`, `OT1;<0-100>`
+(heat), `OT2;<0-100>` (fan), `DRUM;<0|1>`, `FILTER;<1-5>`, `COOL;<0-100>`,
+`OFF`, `ESTOP`, and the Artisan PID forms `PID;ON`, `PID;OFF`, `PID;SV;<n>`,
+`PID;KP;<n>`, `PID;KI;<n>`, `PID;KD;<n>`, `PID:<heat>;<fan>;<setpoint>`.
+
+The conversion mirrors `handleREAD()`, `handleCHAN()` and
+`parseAndExecuteCommands()` in `SkywalkerRoasterLab/Cubean/src/main.cpp`.
+PID commands are recognised for compatibility but not acted on (there is no PID
+layer in this firmware yet).
+
+## Configuration
+
+`make menuconfig` → **Cubean BLE stream (HiBean)**:
+
+- `CUBEAN_BLE_ENABLE` — start the bridge from `app_main` (requires Bluetooth +
+  NimBLE; default `y` when Bluetooth is available).
+- `CUBEAN_BLE_DEVICE_NAME` — advertised name (default `CUBEAN_ESP32`).
+- `CUBEAN_BLE_PREFERRED_MTU` — requested ATT MTU (default 158).
+- `CUBEAN_BLE_STREAM_INTERVAL_MS` — 0 = strictly polled (HiBean writes `READ`);
+  non-zero additionally pushes a status line at that period.
+
+`sdkconfig.defaults` enables Bluetooth with the NimBLE host so the BLE component
+is built. `sdkconfig.qemu.defaults` disables Bluetooth: QEMU does not emulate it,
+so the BLE component compiles a null stream there and the firmware still links.
+
+## Validation
+
+- `make build` — hardware tree (NimBLE backend) compiles and links.
+- `make qemu-configure` + `cmake --build build-qemu` — emulated tree (null stream)
+  compiles and links.
+- Host-side: `cubean_tc4_hibean` is pure C++ and its status/command codec can be
+  compiled and asserted with a normal C++17 compiler (no ESP-IDF required).
+- On hardware, connect with nRF Connect or HiBean to `CUBEAN_ESP32`, subscribe to
+  the TX characteristic, write `READ` to RX and observe `0,...,...\r\n` on TX.

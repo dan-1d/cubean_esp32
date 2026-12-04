@@ -15,6 +15,44 @@ IMAGE       ?= cubean-esp32-idf:$(IDF_VERSION)
 COMPOSE     ?= docker compose
 ARGS        ?=
 
+# Device targets (flash/monitor/erase) need an engine that can see the host's
+# USB-serial/JTAG node. Docker Desktop runs its engine inside a VM, where
+# /dev/ttyACM0 does not exist ("error gathering device information while adding
+# custom device ... no such file or directory"), so they default to the native
+# engine. Point DEVICE_CONTEXT at another context if your daemon lives elsewhere.
+DEVICE_CONTEXT ?= default
+# gid that owns $(PORT) on the host (e.g. plugdev 46 on Debian/Ubuntu, dialout
+# 20 elsewhere). The device node keeps that gid inside the container, so it must
+# be added explicitly.
+DEVICE_GID ?= $(shell stat -c '%g' $(PORT) 2>/dev/null || echo 20)
+
+# Firmware flashing uses the small "flash" image stage (esptool + serial
+# monitor, ~200 MB) rather than the ~9 GB build image, so the device engine
+# never needs a copy of the toolchain image.
+PROJECT      ?= cubean_esp32
+FLASH_BAUD   ?= 460800
+MONITOR_BAUD ?= 115200
+HOST_UID     ?= $(shell id -u)
+HOST_GID     ?= $(shell id -g)
+
+# Forward the port (compose maps ${PORT}), the device gid, the host user and the
+# engine choice to the flash service.
+DEVICE_ENV = PORT=$(PORT) DEVICE_GID=$(DEVICE_GID) DOCKER_CONTEXT=$(DEVICE_CONTEXT) \
+             HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID)
+
+# Run a command in the flash container. The esptool/monitor invocations mirror
+# what `idf.py flash` / `idf.py monitor` execute (see build/build.ninja).
+RUN_FLASH = $(DEVICE_ENV) $(COMPOSE) --profile flash run --rm flash
+ESPTOOL   = python -m esptool --chip $(TARGET) --port $(PORT)
+
+# One place for the image build, so it can target either engine.
+IMAGE_BUILD = docker build \
+	  --target dev \
+	  --build-arg IDF_VERSION=$(IDF_VERSION) \
+	  --build-arg USER_UID=$(shell id -u) \
+	  --build-arg USER_GID=$(shell id -g) \
+	  -t $(IMAGE) .
+
 # QEMU emulation (see README "Running in QEMU"). QEMU needs its own sdkconfig
 # because the USB-Serial-JTAG secondary console used on hardware is not
 # emulated; keep the QEMU build tree separate from the hardware one.
@@ -28,15 +66,10 @@ QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
 
 help: ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
-	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
+	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
 
 image: ## build the docker image (stage "dev" on top of espressif/idf)
-	docker build \
-	  --target dev \
-	  --build-arg IDF_VERSION=$(IDF_VERSION) \
-	  --build-arg USER_UID=$(shell id -u) \
-	  --build-arg USER_GID=$(shell id -g) \
-	  -t $(IMAGE) .
+	$(IMAGE_BUILD)
 
 shell: ## open a bash shell inside the build environment
 	$(COMPOSE) run --rm idf
@@ -118,23 +151,39 @@ qemu-menuconfig: qemu-configure ## configure the QEMU build (sdkconfig.qemu)
 menuconfig: ## open the interactive project configuration
 	$(COMPOSE) run --rm idf idf.py menuconfig
 
-check-port: ## internal: verify the serial/JTAG device exists
+check-port: ## internal: verify the serial/JTAG device and the device engine
 	@test -e "$(PORT)" || { \
 	  echo "error: $(PORT) not found."; \
 	  echo "       plug in the ESP32-S3 (USB-serial/JTAG) and check 'ls /dev/ttyACM*', or pass PORT=/dev/ttyUSB0"; \
 	  exit 1; }
+	@docker context inspect $(DEVICE_CONTEXT) >/dev/null 2>&1 || { \
+	  echo "error: docker context '$(DEVICE_CONTEXT)' does not exist."; \
+	  echo "       'docker context ls' lists the engines; the device needs one that can see $(PORT)."; \
+	  exit 1; }
+	@case "$$(docker context inspect $(DEVICE_CONTEXT) --format '{{.Endpoints.docker.Host}}')" in \
+	  *desktop*) \
+	    echo "error: docker context '$(DEVICE_CONTEXT)' is Docker Desktop."; \
+	    echo "       Its engine runs in a VM, so host USB devices like $(PORT) cannot be mapped."; \
+	    echo "       Use the native engine instead, e.g. 'make flash DEVICE_CONTEXT=default'."; \
+	    exit 1;; \
+	esac
+	@docker --context $(DEVICE_CONTEXT) info >/dev/null 2>&1 || { \
+	  echo "error: docker context '$(DEVICE_CONTEXT)' is not reachable."; \
+	  echo "       Is the native docker daemon running?"; \
+	  exit 1; }
 
-flash: check-port ## flash over the USB-serial/JTAG port
-	$(COMPOSE) --profile flash run --rm flash idf.py -p $(PORT) flash
+flash: check-port build ## build, then flash over the USB-serial/JTAG port
+	$(RUN_FLASH) $(ESPTOOL) --baud $(FLASH_BAUD) \
+	  --before=default-reset --after=hard-reset write-flash @flash_args
 
 monitor: check-port ## attach the serial monitor (exit with Ctrl+])
-	$(COMPOSE) --profile flash run --rm flash idf.py -p $(PORT) monitor
+	$(RUN_FLASH) python -m esp_idf_monitor --target $(TARGET) \
+	  --port $(PORT) --baud $(MONITOR_BAUD) $(PROJECT).elf
 
-flash-monitor: check-port ## flash, then attach the serial monitor
-	$(COMPOSE) --profile flash run --rm flash idf.py -p $(PORT) flash monitor
+flash-monitor: flash monitor ## build + flash, then attach the serial monitor
 
 erase: check-port ## erase the whole flash
-	$(COMPOSE) --profile flash run --rm flash idf.py -p $(PORT) erase-flash
+	$(RUN_FLASH) $(ESPTOOL) erase-flash
 
 size: ## print the firmware size report for the last build
 	$(COMPOSE) run --rm idf idf.py size

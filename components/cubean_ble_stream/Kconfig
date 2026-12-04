@@ -1,0 +1,69 @@
+menu "Cubean BLE stream (HiBean)"
+
+    config CUBEAN_BLE_ENABLE
+        bool "Start the BLE/TC4-HiBean bridge in app_main"
+        depends on BT_ENABLED && BT_NIMBLE_ENABLED
+        default y
+        help
+            When enabled, app_main() starts the Cubean UART interface, the Nordic
+            UART Service (NUS) BLE server and the TC4/HiBean bridge that connects
+            them. HiBean / Artisan (TC4 mode) connect over the reference NUS UUIDs
+            and exchange the TC4 ASCII status and command lines.
+
+            Bluetooth must be enabled (Component config -> Bluetooth) with the
+            NimBLE host selected. This option is unavailable in the QEMU build,
+            which does not emulate Bluetooth. Enabled by default when Bluetooth
+            is available; disable it here to keep the firmware BLE-only-idle.
+
+    config CUBEAN_BLE_DEVICE_NAME
+        string "BLE device name"
+        depends on CUBEAN_BLE_ENABLE
+        default "CUBEAN_ESP32"
+        help
+            GAP device name advertised over BLE.
+
+    config CUBEAN_BLE_PREFERRED_MTU
+        int "Preferred ATT MTU"
+        depends on CUBEAN_BLE_ENABLE
+        range 23 517
+        default 158
+        help
+            Requested ATT MTU. Notifications are chunked to (MTU - 3) bytes.
+            Matches the reference firmware's bleMtu default.
+
+    config CUBEAN_BLE_STREAM_INTERVAL_MS
+        int "Status push interval (ms, 0 = polled READ only)"
+        depends on CUBEAN_BLE_ENABLE
+        range 0 10000
+        default 0
+        help
+            HiBean/Artisan normally write READ to poll a status line. Set a
+            non-zero interval to additionally push a status line at that period
+            (the reference firmware's telemetry cadence is 200 ms). 0 keeps the
+            strictly polled behaviour of the reference.
+
+    config CUBEAN_BLE_DUMMY_SOURCE
+        bool "Feed dummy roaster data over BLE (no UART, BLE bring-up)"
+        depends on CUBEAN_BLE_ENABLE
+        default n
+        help
+            Runs the NUS/TC4-HiBean bridge on synthetic roaster status frames
+            instead of the Cubean UART. The UART peripheral and its GPIOs
+            (GPIO19/20 on the ESP32-S3, shared with the USB-Serial/JTAG
+            console) are never touched, so Bluetooth advertising is decoupled
+            from the roaster link. Use this to verify that a BLE scanner /
+            HiBean / Artisan can discover and read the device without the
+            roaster connected. Temperature readings are a fixed synthetic
+            profile, not measurements.
+
+    config CUBEAN_BLE_DUMMY_INTERVAL_MS
+        int "Dummy roaster frame interval (ms)"
+        depends on CUBEAN_BLE_DUMMY_SOURCE
+        range 20 10000
+        default 200
+        help
+            Period between synthetic roaster status frames in dummy mode.
+            These frames update the cached temperature pushed to HiBean over
+            BLE.
+
+endmenu

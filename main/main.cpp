@@ -17,6 +17,11 @@
 extern "C" void cubean_uart_demo_start(void);
 #endif
 
+#if CONFIG_CUBEAN_BLE_ENABLE
+/* BLE / TC4-HiBean bridge bring-up (main/cubean_hibean_demo.cpp). */
+extern "C" void cubean_hibean_demo_start(void);
+#endif
+
 namespace
 {
 const char *TAG = "cubean";
@@ -29,5 +34,8 @@ extern "C" void app_main(void)
 
 #if CONFIG_CUBEAN_UART_ENABLE_DEMO
     cubean_uart_demo_start();
+#endif
+#if CONFIG_CUBEAN_BLE_ENABLE
+    cubean_hibean_demo_start();
 #endif
 }

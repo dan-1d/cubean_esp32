@@ -26,10 +26,14 @@ enum class Mode
 //   Pins:       hardware build; assign TX/RX GPIOs via the GPIO matrix.
 //   SerialPort: QEMU build; the emulated UART is bound to a serial chardev and
 //               no pin mapping is performed.
+//   Mock:       no hardware at all; a FreeRTOS task synthesises roaster status
+//               frames so the BLE/HiBean path can be exercised without the
+//               roaster UART (see CONFIG_CUBEAN_BLE_DUMMY_SOURCE).
 enum class Transport
 {
     Pins,
     SerialPort,
+    Mock,
 };
 
 // Maps to uart_parity_t.
@@ -94,6 +98,9 @@ struct CubeanUartConfig
     int task_stack_size = 4096; // RX task stack, bytes
     int task_priority = 5;      // RX task priority
     int core_id = -1;           // -1 = unbound (informational)
+
+    // Transport::Mock only: period between synthetic roaster status frames.
+    int mock_interval_ms = 200;
 };
 
 } // namespace cubean
