@@ -1,0 +1,6 @@
+# Default ESP-IDF configuration for the Cubean ESP32 System Controller.
+#
+# idf.py reads CONFIG_IDF_TARGET from here when no target has been selected yet
+# (an existing sdkconfig or the IDF_TARGET environment variable still wins).
+# `make set-target TARGET=esp32s3` regenerates sdkconfig from these defaults.
+CONFIG_IDF_TARGET="esp32s3"

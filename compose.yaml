@@ -1,0 +1,38 @@
+name: cubean-esp32
+
+services:
+  # Build / configure / inspect the firmware. No host devices attached.
+  idf:
+    build:
+      context: .
+      target: dev
+      args:
+        IDF_VERSION: ${IDF_VERSION:-v6.1.1}
+        USER_UID: ${UID:-1000}
+        USER_GID: ${GID:-1000}
+    image: cubean-esp32-idf:${IDF_VERSION:-v6.1.1}
+    working_dir: /project
+    tty: true
+    stdin_open: true
+    environment:
+      IDF_GIT_SAFE_DIR: /project
+      CCACHE_DIR: /home/dev/.ccache
+    volumes:
+      - .:/project
+      - ccache:/home/dev/.ccache
+    group_add:
+      - dialout
+
+  # Same environment plus the roaster's USB-serial/JTAG device, for
+  # `idf.py flash` and `idf.py monitor`.
+  #   docker compose --profile flash run --rm flash idf.py -p /dev/ttyACM0 flash monitor
+  flash:
+    extends:
+      service: idf
+    profiles:
+      - flash
+    devices:
+      - ${PORT:-/dev/ttyACM0}:${PORT:-/dev/ttyACM0}
+
+volumes:
+  ccache:

@@ -1,0 +1,13 @@
+.git
+.gitignore
+build
+managed_components
+sdkconfig
+sdkconfig.old
+dependencies.lock
+.ccache
+**/__pycache__
+*.pyc
+*.bin
+*.elf
+*.map

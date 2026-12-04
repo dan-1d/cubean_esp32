@@ -1,0 +1,16 @@
+# clang-format style for the Cubean ESP32 firmware (used by `make fmt`).
+# Chosen to match the surrounding ESP-IDF C code: 4-space indents, braces on
+# their own line, 120-column limit, pointers bound to the identifier.
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ContinuationIndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Allman
+PointerAlignment: Right
+DerivePointerAlignment: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+SortIncludes: Never

@@ -1,0 +1,91 @@
+# Cubean ESP32 roaster controller - build environment entry points.
+#
+# The firmware itself is built by ESP-IDF's CMake build system (CMakeLists.txt,
+# main/CMakeLists.txt, sdkconfig.defaults). This Makefile is only a thin Docker
+# wrapper around it: every target runs `idf.py` (or plain `cmake`) inside the
+# container described by compose.yaml, so the host needs nothing but docker.
+#
+# Override variables on the command line, e.g.
+#   make build IDF_VERSION=v6.1.1 TARGET=esp32s3 PORT=/dev/ttyACM0
+
+IDF_VERSION ?= v6.1.1
+PORT        ?= /dev/ttyACM0
+TARGET      ?= esp32s3
+IMAGE       ?= cubean-esp32-idf:$(IDF_VERSION)
+COMPOSE     ?= docker compose
+ARGS        ?=
+
+.PHONY: help image shell idf set-target configure compile build menuconfig \
+        flash monitor flash-monitor erase size clean fullclean fmt lint check-port
+
+help: ## show this help
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
+	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
+
+image: ## build the docker image (stage "dev" on top of espressif/idf)
+	docker build \
+	  --target dev \
+	  --build-arg IDF_VERSION=$(IDF_VERSION) \
+	  --build-arg USER_UID=$(shell id -u) \
+	  --build-arg USER_GID=$(shell id -g) \
+	  -t $(IMAGE) .
+
+shell: ## open a bash shell inside the build environment
+	$(COMPOSE) run --rm idf
+
+idf: ## run an arbitrary idf.py command: make idf ARGS="--version"
+	$(COMPOSE) run --rm idf idf.py $(ARGS)
+
+set-target: ## select the chip target and regenerate sdkconfig (default esp32s3)
+	$(COMPOSE) run --rm idf idf.py set-target $(TARGET)
+
+configure: ## configure the CMake build tree only (cmake -B build -G Ninja)
+	$(COMPOSE) run --rm idf cmake -B build -G Ninja -DIDF_TARGET=$(TARGET)
+
+compile: ## compile the already-configured CMake build tree (cmake --build build)
+	$(COMPOSE) run --rm idf cmake --build build
+
+build: ## configure and build the firmware (idf.py build, i.e. CMake + Ninja)
+	$(COMPOSE) run --rm idf idf.py build
+
+menuconfig: ## open the interactive project configuration
+	$(COMPOSE) run --rm idf idf.py menuconfig
+
+check-port: ## internal: verify the serial/JTAG device exists
+	@test -e "$(PORT)" || { \
+	  echo "error: $(PORT) not found."; \
+	  echo "       plug in the ESP32-S3 (USB-serial/JTAG) and check 'ls /dev/ttyACM*', or pass PORT=/dev/ttyUSB0"; \
+	  exit 1; }
+
+flash: check-port ## flash over the USB-serial/JTAG port
+	$(COMPOSE) --profile flash run --rm flash idf.py -p $(PORT) flash
+
+monitor: check-port ## attach the serial monitor (exit with Ctrl+])
+	$(COMPOSE) --profile flash run --rm flash idf.py -p $(PORT) monitor
+
+flash-monitor: check-port ## flash, then attach the serial monitor
+	$(COMPOSE) --profile flash run --rm flash idf.py -p $(PORT) flash monitor
+
+erase: check-port ## erase the whole flash
+	$(COMPOSE) --profile flash run --rm flash idf.py -p $(PORT) erase-flash
+
+size: ## print the firmware size report for the last build
+	$(COMPOSE) run --rm idf idf.py size
+
+clean: ## remove build output
+	$(COMPOSE) run --rm idf idf.py clean
+
+fullclean: ## remove build output and sdkconfig
+	$(COMPOSE) run --rm idf idf.py fullclean
+
+fmt: ## clang-format all C/C++ sources under main/ and components/
+	$(COMPOSE) run --rm idf bash -lc '\
+	  files=$$(find main components -type f \
+	    \( -name "*.c" -o -name "*.h" -o -name "*.cpp" -o -name "*.hpp" \) 2>/dev/null); \
+	  if [ -n "$$files" ]; then echo "$$files" | xargs -r clang-format -i && echo "formatted"; \
+	  else echo "no sources found"; fi'
+
+lint: ## run clang-tidy over the project (requires a build)
+	$(COMPOSE) run --rm idf bash -lc '\
+	  [ -f build/compile_commands.json ] || idf.py build >/dev/null && \
+	  idf.py clang-check'
