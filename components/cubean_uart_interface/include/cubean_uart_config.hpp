@@ -1,9 +1,7 @@
 /*
  * Configuration for the Cubean UART interface.
  *
- * Public header: no ESP-IDF types leak here (the UART port is a plain int), so
- * the component can be configured and its frame classes exercised without the
- * IDF headers.
+ * Public header
  */
 #pragma once
 

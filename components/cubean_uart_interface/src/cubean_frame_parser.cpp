@@ -1,5 +1,5 @@
 /*
- * Incremental FE EF frame finder. Pure C++ (no ESP-IDF dependency).
+ * Incremental FE EF frame finder.
  */
 #include "cubean_frame_parser.hpp"
 

@@ -13,7 +13,7 @@
 #include "esp_log.h"
 
 #if CONFIG_CUBEAN_UART_ENABLE_DEMO
-/* Implemented with C linkage in the C++ cubean_uart_interface component. */
+/* Implemented with C linkage in the C++ bring-up demo of this component. */
 extern "C" void cubean_uart_demo_start(void);
 #endif
 

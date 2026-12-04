@@ -1,0 +1,69 @@
+/*
+ * User-facing data types for the Cubean roaster metric handler.
+ *
+ * These structs carry engineering values ("friendly" units) so application and
+ * UI code never deals with the wire protocol (checksum, markers, raw ADC
+ * codes). Conversion to/from the UART frame structs lives in
+ * cubean_metric_handler.hpp.
+ */
+#pragma once
+
+#include <cstdint>
+
+#include "cubean_protocol.hpp"
+
+namespace cubean
+{
+
+/*
+ * Temperature-curve family paired with the roaster state.
+ *
+ * Corresponds to the wire's packed family|state byte; the nibble packing is
+ * hidden inside cubean_metric_handler.cpp.
+ */
+struct FamilyState
+{
+    RoasterFamily family = RoasterFamily::Low;
+    RoasterState state = RoasterState::Active;
+};
+
+/*
+ * Roaster -> Controller data, converted to engineering units.
+ *
+ * bean_temp_c is the bean temperature in degrees Celsius, decoded from the
+ * frame's raw 12-bit ADC code with the LOW/HIGH family curve. Further roaster
+ * measurements (e.g. exhaust temperature, fan speed) are added here as they
+ * become available.
+ */
+struct RoasterMetrics
+{
+    float bean_temp_c = 0.0f; // bean temperature, degrees Celsius
+};
+
+/*
+ * Controller -> Roaster command, expressed in engineering units.
+ *
+ * heat_percentage and fan_speed_percentage are 0..100 %; filter is the air
+ * filter level 1..5; mode is the drum/mode code (0x00 stopped, 0x02 running);
+ * family_state carries the temperature family and roaster state as one field.
+ */
+struct RoasterCommand
+{
+    std::uint8_t filter = 5;               // air-filter level, 1..5
+    std::uint8_t heat_percentage = 0;      // heater power, 0..100 %
+    std::uint8_t fan_speed_percentage = 0; // fan speed, 0..100 %
+    std::uint8_t mode = 0x02;              // drum/mode code: 0x00 stopped, 0x02 running
+    FamilyState family_state{};            // temperature family + roaster state
+};
+
+/*
+ * Temperature-curve selection used when decoding the raw roaster reading.
+ */
+enum class TemperatureCurve
+{
+    Auto, // pick LOW/HIGH from the reading with 78/80 C hysteresis
+    Low,  // force the LOW-family curve (roaster below ~80 C)
+    High, // force the HIGH-family curve (roaster above ~80 C)
+};
+
+} // namespace cubean

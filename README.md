@@ -29,7 +29,7 @@ make shell                 # arbitrary work inside the environment
 `make help` lists all targets. The ccache directory lives in a named Docker volume, so rebuilds are fast even across containers; the image sets `CCACHE_COMPILERCHECK=content` because Docker reports unstable toolchain mtimes, which would otherwise force a 100% cache miss on every build.
 
 
-## Firmware Build System (CMake)
+## Firmware Build System
 
 The firmware is built with the ESP-IDF CMake build system (see the ESP-IDF "Get Started (CMake)" guide). Project layout:
 
@@ -43,7 +43,7 @@ The firmware is built with the ESP-IDF CMake build system (see the ESP-IDF "Get 
 
 Build steps from the ESP-IDF guide and their containerised equivalents:
 
-| ESP-IDF guide step | Command here |
+| ESP-IDF guide step | Container Command (with `make`) |
 | --- | --- |
 | `idf.py set-target esp32s3` | `make set-target` |
 | `idf.py menuconfig` | `make menuconfig` |
@@ -64,11 +64,13 @@ make qemu-console    # build + run with QEMU's own stdio console (exit: Ctrl-A, 
 make qemu-menuconfig # menuconfig for the QEMU build
 ```
 
-Expected output (the app then returns to the idle task):
+Expected output (the app then returns to the idle task; the `cubean_uart`
+lines appear because `sdkconfig.qemu.defaults` enables the bring-up demo):
 
 ```
 I (108) main_task: Calling app_main()
 I (108) cubean: Cubean ESP32 roaster controller starting (target esp32s3)
+I (164) cubean_uart: Cubean UART interface started (logging decoded temperature + raw frames)
 I (108) main_task: Returned from app_main()
 ```
 
@@ -93,6 +95,7 @@ QEMU limitations relevant to this project: the CPU, UART0, flash, eFuse, timers 
 
 ```sh
 make sim-qemu                              # QEMU + simulator in one container, UART1 on a unix socket
+make sim-qemu-run                          # same, reusing the existing build-qemu/ (no configure step)
 python3 utilities/cubean_simulator.py --help
 python3 utilities/cubean_simulator.py --stdout --ticks 3      # inspect raw 11-byte frames
 python3 utilities/cubean_simulator.py --stdout --temp-unit raw   # increment the raw ADC code instead of C
@@ -101,7 +104,19 @@ python3 utilities/cubean_simulator.py --stdout --csv run.csv     # also record s
 
 `make sim-qemu` runs both processes inside the `idf` container. QEMU adds an extra serial chardev (`-serial unix:.../roaster.sock`) which maps to `serial1` -> UART1, while its `mon:stdio` console stays on UART0. The simulator connects to that socket as a client and logs to `build-qemu/cubean_sim.log`. Transports: `--unix PATH`, `--tcp HOST:PORT`, `--device /dev/ttyUSB0`, `--pty`, or `--stdout` (default, write-only).
 
-`--csv PATH` records the values the controller receives (one row per **roaster -> controller** status frame) to a CSV with columns `elapsed_s, wall_time, tick, temp, unit, temp_raw, heat, fan, mode, state`. It is independent of `--log`/`--quiet` and flushes every row, so the file is readable while the simulator runs. `make sim-qemu` writes it to `build-qemu/cubean_sim.csv`.
+`make sim-qemu-run` is the same run without the `qemu-configure` prerequisite: it reuses the existing `build-qemu/` tree (so run `make sim-qemu` or `make qemu` once first) and only re-runs `idf.py`'s build step, which does no work unless sources changed.
+
+Both targets stop with **Ctrl-C**: QEMU runs in the background with its stdin redirected from `/dev/null`, so it does not take the terminal into raw mode and swallow Ctrl-C, and a shell trap tears down QEMU and the simulator on `SIGINT`/`SIGTERM`. The simulator's `--ticks 300` only ends the *frame stream* after ~60 s (200 ms/frame); the firmware and QEMU keep running, and the log simply goes quiet until you press Ctrl-C.
+
+With `CONFIG_CUBEAN_UART_ENABLE_DEMO=y` the firmware decodes every received status frame with `cubean_metric_handler` and logs the bean temperature next to the raw frame, e.g.:
+
+```
+I (174) cubean_uart: RX bean_temp=7.9 C temperature_raw=3796 frame=FE EF 0E D4 00 00 02 25 AA 55 F5
+```
+
+`temperature_raw` is the 12-bit ADC code from bytes `[2]/[3]`; `bean_temp` is that code run through the LOW/HIGH family curve with the metric handler's automatic family selection, and `frame` is the complete 11-byte frame including the checksum.
+
+`--csv PATH` records the values the controller receives (one row per **roaster -> controller** status frame) to a CSV with columns `elapsed_s, wall_time, tick, temp_c, temp_raw, heat, fan, mode, state`. It is independent of `--log`/`--quiet` and flushes every row, so the file is readable while the simulator runs. `make sim-qemu` writes it to `build-qemu/cubean_sim.csv`.
 
 Frame layout (authoritative: `SkywalkerRoasterLab/Cubean/src/main.cpp`): `FE EF`, temperature MSB/LSB at `[2]/[3]` (status) or filter/`0x00` (control), heat at `[4]`, fan at `[5]`, mode at `[6]`, family/state at `[7]`, `AA 55` at `[8..9]`, `sum([0..9]) & 0xFF` at `[10]`. The default sweep is in degrees C (8, 10, 12, ...) encoded to the raw code the firmware decodes; `--temp-unit raw` increments the raw 12-bit code itself.
 

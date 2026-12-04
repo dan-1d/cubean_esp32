@@ -1,8 +1,7 @@
 /*
  * Data classes for the two directions of the Cubean roaster wire protocol.
  *
- * Pure C++ (no ESP-IDF dependency). See docs/cubean_wire_protocol.md for the
- * authoritative byte layout.
+ * See docs/cubean_wire_protocol.md for the authoritative byte layout.
  */
 #pragma once
 

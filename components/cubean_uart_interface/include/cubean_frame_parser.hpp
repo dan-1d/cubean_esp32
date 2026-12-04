@@ -1,8 +1,6 @@
 /*
  * Incremental FE EF frame finder mirroring feef_poll_frame() in the reference
  * firmware (and the simulator's FrameParser).
- *
- * Pure C++ (no ESP-IDF dependency).
  */
 #pragma once
 

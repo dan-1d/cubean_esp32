@@ -1,8 +1,7 @@
 /*
  * Cubean roaster UART wire protocol constants and enumerations.
  *
- * Pure C++ (no ESP-IDF dependency) so the framing logic can be unit-tested on
- * the host. Byte layout is documented in docs/cubean_wire_protocol.md.
+ * Byte layout is documented in docs/cubean_wire_protocol.md.
  */
 #pragma once
 

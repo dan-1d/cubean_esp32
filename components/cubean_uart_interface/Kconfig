@@ -5,10 +5,12 @@ menu "Cubean UART interface"
         default n
         help
             When enabled, app_main() constructs and starts the
-            cubean_uart_interface component using the settings below and logs the
-            roaster frames it receives. Intended for bring-up and the QEMU +
-            simulator flow (`make sim-qemu`). The application keeps ownership of
-            send timing; the component only sends the frames it is given.
+            cubean_uart_interface component using the settings below, decodes the
+            received roaster frames into engineering units with
+            cubean_metric_handler and logs the bean temperature together with the
+            raw frame. Intended for bring-up and the QEMU + simulator flow
+            (`make sim-qemu`). The application keeps ownership of send timing; the
+            component only sends the frames it is given.
 
     choice CUBEAN_UART_TRANSPORT
         prompt "Transport"

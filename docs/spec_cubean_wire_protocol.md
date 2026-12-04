@@ -67,13 +67,16 @@ components/cubean_uart_interface/
     ├── cubean_frame_parser.cpp
     ├── uart_transport.hpp      # private: shared RX-task base + concretes
     ├── uart_transport.cpp
-    ├── cubean_uart_interface.cpp # factory
-    └── cubean_uart_demo.cpp    # C-callable demo used by main + QEMU
+    └── cubean_uart_interface.cpp # factory
 ```
 
 All frame/parser logic is pure C++ (no IDF dependency) so it is unit-testable on
-the host. Only `uart_transport.*` and `cubean_uart_demo.cpp` include ESP-IDF
-headers.
+the host. Only `uart_transport.*` includes ESP-IDF headers.
+
+The `CONFIG_CUBEAN_UART_ENABLE_DEMO` bring-up wiring lives in
+`main/cubean_uart_demo.cpp` (see §9): it composes this component with
+`cubean_metric_handler`, which depends on this component and therefore cannot be
+used from inside it.
 
 ## 5. Data classes
 
@@ -295,17 +298,23 @@ can terminate the task cleanly without deleting a queue a task is blocked on.
 idf_component_register(
     SRCS "src/cubean_frames.cpp" "src/cubean_frame_parser.cpp"
          "src/uart_transport.cpp" "src/cubean_uart_interface.cpp"
-         "src/cubean_uart_demo.cpp"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES esp_driver_uart freertos log)
 ```
 
-- `main/CMakeLists.txt` adds `cubean_uart_interface` to `PRIV_REQUIRES`.
+- `main/CMakeLists.txt` registers `main.cpp` and `cubean_uart_demo.cpp` and adds
+  `cubean_uart_interface` plus `cubean_metric_handler` to `PRIV_REQUIRES`.
 - `components/cubean_uart_interface/Kconfig` provides a
   `CONFIG_CUBEAN_UART_ENABLE_DEMO` option (default `n`) plus transport/parameter
   defaults. When enabled, `app_main()` calls the C-callable
-  `cubean_uart_demo_start()` so the component links and can be run under
+  `cubean_uart_demo_start()` so the components link and can be run under
   `make sim-qemu`.
+- The demo lives in `main/cubean_uart_demo.cpp` because it composes the
+  interface with `cubean_metric_handler` (which itself `REQUIRES`
+  `cubean_uart_interface`, so hosting the demo inside the interface component
+  would create a dependency cycle). The listener logs the decoded bean
+  temperature (`bean_temp=%.1f C`) next to the raw 11-byte frame
+  (`frame=FE EF .. ..`).
 - `sdkconfig.qemu.defaults` enables the demo on the serial-port transport so the
   QEMU + simulator flow exercises the component. Hardware builds keep the demo
   off by default.

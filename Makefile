@@ -24,7 +24,7 @@ QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
 
 .PHONY: help image shell idf set-target configure compile build menuconfig \
         flash monitor flash-monitor erase size clean fullclean fmt lint check-port \
-        qemu-configure qemu qemu-console qemu-menuconfig sim-qemu
+        qemu-configure qemu qemu-console qemu-menuconfig sim-qemu sim-qemu-run
 
 help: ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -65,8 +65,16 @@ qemu-configure: ## configure the separate QEMU build tree and sdkconfig
 qemu: qemu-configure ## build and run the firmware in QEMU with the IDF monitor
 	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) qemu monitor
 
-sim-qemu: qemu-configure ## run QEMU + the roaster simulator together (roaster on UART1)
-	$(COMPOSE) run --rm idf bash -lc '\
+# The simulator and QEMU run together in one container. QEMU is started in the
+# background with its stdin redirected from /dev/null so it cannot put the
+# container's TTY into raw mode -- that raw mode is what otherwise swallows
+# Ctrl-C into the emulated guest and leaves the terminal stuck (you would have
+# to quit with QEMU's Ctrl-A x). With the TTY left cooked, Ctrl-C raises
+# SIGINT, the trap tears down QEMU + simulator, and the shell returns to the
+# host. `--ticks 300` still stops the frame stream after ~60 s; the firmware
+# and QEMU keep running until you press Ctrl-C.
+sim-qemu: qemu-configure ## run QEMU + the roaster simulator together (UART1; Ctrl-C to quit)
+	$(COMPOSE) run -it --rm idf bash -lc '\
 	  rm -f /project/$(QEMU_BUILD)/roaster.sock; \
 	  python3 utilities/cubean_simulator.py \
 	    --unix /project/$(QEMU_BUILD)/roaster.sock --retry 600 --ticks 300 \
@@ -74,8 +82,32 @@ sim-qemu: qemu-configure ## run QEMU + the roaster simulator together (roaster o
 	    --csv /project/$(QEMU_BUILD)/cubean_sim.csv & \
 	  sim=$$!; \
 	  idf.py -B $(QEMU_BUILD) qemu \
-	    --qemu-extra-args="-serial unix:/project/$(QEMU_BUILD)/roaster.sock,server=on,wait=off"; \
-	  rc=$$?; kill $$sim 2>/dev/null; wait $$sim 2>/dev/null; exit $$rc'
+	    --qemu-extra-args="-serial unix:/project/$(QEMU_BUILD)/roaster.sock,server=on,wait=off" \
+	    </dev/null & \
+	  qemu=$$!; \
+	  trap "kill $$sim $$qemu 2>/dev/null" INT TERM; \
+	  wait $$qemu; rc=$$?; \
+	  kill $$sim 2>/dev/null; wait $$sim 2>/dev/null; exit $$rc'
+
+# Same as sim-qemu but without the qemu-configure prerequisite: it reuses an
+# existing $(QEMU_BUILD) tree and lets idf.py's own (no-op) build step decide
+# whether anything has to be rebuilt. Run `make sim-qemu` (or `make qemu`) once
+# first to generate $(QEMU_BUILD)/qemu_flash.bin.
+sim-qemu-run: ## run QEMU + simulator on the existing build (skips configure; Ctrl-C to quit)
+	$(COMPOSE) run -it --rm idf bash -lc '\
+	  rm -f /project/$(QEMU_BUILD)/roaster.sock; \
+	  python3 utilities/cubean_simulator.py \
+	    --unix /project/$(QEMU_BUILD)/roaster.sock --retry 600 --ticks 300 \
+	    --log /project/$(QEMU_BUILD)/cubean_sim.log \
+	    --csv /project/$(QEMU_BUILD)/cubean_sim.csv & \
+	  sim=$$!; \
+	  idf.py -B $(QEMU_BUILD) qemu \
+	    --qemu-extra-args="-serial unix:/project/$(QEMU_BUILD)/roaster.sock,server=on,wait=off" \
+	    </dev/null & \
+	  qemu=$$!; \
+	  trap "kill $$sim $$qemu 2>/dev/null" INT TERM; \
+	  wait $$qemu; rc=$$?; \
+	  kill $$sim 2>/dev/null; wait $$sim 2>/dev/null; exit $$rc'
 
 qemu-console: qemu-configure ## build and run QEMU's own stdio console (exit: Ctrl-A q)
 	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) qemu

@@ -1,7 +1,7 @@
 /*
  * Frame serialisation / parsing for the Cubean roaster wire protocol.
  *
- * Pure C++ (no ESP-IDF dependency). See docs/cubean_wire_protocol.md.
+ * See docs/cubean_wire_protocol.md.
  */
 #include "cubean_frames.hpp"
 
