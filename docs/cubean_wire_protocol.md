@@ -1,0 +1,184 @@
+# Cubean Roaster UART Wire Protocol
+
+Authoritative source: `SkywalkerRoasterLab/Cubean/src/main.cpp` (the ESP32
+System Controller firmware). This document records the byte layout exactly as
+that firmware produces or consumes it.
+
+## Sources
+
+- **Firmware (authoritative):** `SkywalkerRoasterLab/Cubean/src/main.cpp`. This
+  source file was originally obtained as `CubeanNovaHibeanArtisan-1.cpp` and was
+  later renamed to `src/main.cpp` (noted in that file's header comment).
+- **Wiki:** *Cubean* — <https://skywiki.coffee/books/modifications/page/cubean>
+  (the reverse-engineering write-up; where it disagrees with `main.cpp` on the
+  control-field offsets. Assume the reference source code is correct).
+
+---
+
+## Physical / framing
+
+| Property | Value |
+|---|---|
+| Direction | Full-duplex UART between the ESP32 System Controller and the roaster's HW Control |
+| Baud / format | 9600 baud, 8 data bits, no parity, 1 stop bit (8N1) |
+| Interval | ~200 ms (controller sends at most every ~250 ms) |
+| Frame length | 11 bytes |
+| Start bytes | `0xFE 0xEF` |
+| Markers | `0xAA` at `[8]`, `0x55` at `[9]` |
+| Checksum | `sum(frame[0..9]) & 0xFF`, stored in `[10]` |
+
+`feef_poll_frame()` validates only `frame[0] == 0xFE`, `frame[1] == 0xEF`, and
+`frame[10] == calc_checksum_0_to_9(frame)`. The `AA 55` markers are **not**
+individually validated; they only participate in the checksum.
+
+`calc_checksum_0_to_9()`:
+
+```
+checksum = sum(frame[0..9]) & 0xFF      # 8-bit wrapping sum
+```
+
+---
+
+## Controller → Roaster (the firmware's TX protocol)
+
+Produced by `sendRoasterMessage()` in `main.cpp`.
+
+| Idx | Field | Meaning |
+|----|-------|---------|
+| 0 | `0xFE` | start byte (`H1`) |
+| 1 | `0xEF` | start byte (`H2`) |
+| 2 | filter | active filter level, 1–5 (`FILTER` is 0–4 on the older 2-wire HW, 1–5 here) |
+| 3 | `0x00` | unused / reserved |
+| 4 | heat power | heater setting, 0–100 |
+| 5 | fan speed | fan setting, 0–100 |
+| 6 | mode / drum | `0x02` while `fan > 0`, else the drum value |
+| 7 | `family \| state` | high nibble family (`0x20` LOW / `0x30` HIGH), low nibble state |
+| 8 | `0xAA` | marker |
+| 9 | `0x55` | marker |
+| 10 | checksum | `sum([0..9]) & 0xFF` |
+
+`RoasterState` low-nibble values (`main.cpp`):
+
+| State | Value |
+|---|---|
+| Idle | `0x0` |
+| Active | `0x5` |
+| ActiveCoolingAuto | `0x6` |
+| BeanCoolingLowTemp | `0x8` |
+| BeanCoolingHighTemp | `0xE` |
+
+Example (`main.cpp` layout): filter `5`, heat `8`, fan `3`, mode `0x02`, state
+`0x25` → `FE EF 05 00 08 03 02 25 AA 55 23`
+(checksum `0x23 = sum(FE EF 05 00 08 03 02 25 AA 55) & 0xFF`).
+
+The firmware fills `[4]=currentHeat`, `[5]=fan`, `[6]=0x02`, and
+`[7]=roast_family_from_temp(temp) | roasterState`.
+
+> **Source discrepancy:** the public wiki's "TX Protocol" table
+> (<https://skywiki.coffee/books/modifications/page/cubean>) places heat at
+> `[5]` and fan at `[7]` (with a drum/cooler/fan state bitfield at `[4]`). This
+> document follows `main.cpp` (heat at `[4]`, fan at `[5]`), which is the
+> authoritative implementation. No wiki-derived frames are used below; all
+> examples are generated from the `main.cpp` layout.
+
+---
+
+## Roaster → Controller (the firmware's RX protocol)
+
+Consumed by `decodeCubeanTemp()` / `processRoasterFrame()` in `main.cpp`.
+
+| Idx | Consumed by firmware? | Field | Meaning |
+|----|----------------------|-------|---------|
+| 0 | ✅ validated | `0xFE` | start byte (`H1`) |
+| 1 | ✅ validated | `0xEF` | start byte (`H2`) |
+| 2 | ✅ decoded | temperature MSB | high byte of the raw 12-bit ADC code |
+| 3 | ✅ decoded | temperature LSB | low byte of the raw 12-bit ADC code |
+| 4 | ❌ ignored | (unused) | debug print only |
+| 5 | ❌ ignored | (unused) | debug print only |
+| 6 | ❌ ignored | (unused / status) | not read |
+| 7 | ❌ ignored on roaster stream | (unused / status) | only the **panel** stream uses `[7]` for `panelState` |
+| 8 | ❌ not validated | `0xAA` | marker (covered by checksum) |
+| 9 | ❌ not validated | `0x55` | marker (covered by checksum) |
+| 10 | ✅ validated | checksum | `sum([0..9]) & 0xFF` |
+
+Temperature decoding:
+
+```
+raw = (frame[2] << 8) | frame[3]          # big-endian 16-bit, 12-bit ADC code
+# raw is clamped to 1..4094
+# if a panel is connected: curve chosen by panelState (frame[7] of the PANEL UART)
+# else:                     auto curve selection with 80 C hysteresis
+```
+
+The `AA 55` markers are present in the stream and included in the checksum, but
+the firmware does not test `frame[8]`/`frame[9]` directly.
+
+### Notes and open questions
+
+- The roaster frame is used **only** for temperature; `processRoasterFrame()`
+  does not read `[4]`–`[7]`.
+- Byte `[7]` is only meaningful on the **panel** UART: `getPanelMessage()` does
+  `panelState = f[7]`. The roaster frame's `[7]` is explicitly not used for
+  curve/family selection (see `README-refactoring_notes.md`).
+- The `READ` command reports the ESP32's **own** `currentHeat` / `currentFan`
+  variables, not values read back from the roaster.
+- It is *possible* (there is room in bytes `[4]`–`[7]`) that the roaster echoes
+  its actual heat power and fan speed, most plausibly at `[4]`/`[5]` by
+  symmetry with the control frame (or `[6]`/`[7]` per the "status" label in the
+  wiki). However, no code in `main.cpp` parses these, and there is no verified
+  capture, so this remains **unconfirmed**. Both the firmware and the simulator
+  treat the roaster→controller frame as temperature-only until a bus capture
+  proves otherwise.
+- The separate `PT100Complete.ino` sketch is a **different** protocol (raw
+  bit-banged, 6-byte TX / 7-byte RX, LSB-first pulses) and must not be used to
+  infer these 11-byte offsets.
+
+### Panel UART (separate from the roaster link)
+
+The panel is a separate listen-only UART. Its frame is the same 11-byte
+`FE EF … AA 55 CHK` shape, but `main.cpp` only consumes `panelPacket[7]`
+(`panelState`, used to select the temperature curve family). It does not read
+the other panel bytes.
+
+---
+
+## Frame examples
+
+All examples below are built from the `main.cpp` (formerly `CubeanNovaHibeanArtisan-1.cpp`) layout:
+
+### Controller → roaster
+
+Default command: filter `5`, heat `8` (`0x08`), fan `3` (`0x03`), mode `0x02`,
+state `0x25` (LOW family | Active):
+
+```
+FE EF 05 00 08 03 02 25 AA 55 23
+```
+
+Full power: filter `5`, heat `100` (`0x64`), fan `100` (`0x64`), mode `0x02`,
+state `0x25`:
+
+```
+FE EF 05 00 64 64 02 25 AA 55 E0
+```
+
+### Roaster → controller
+
+Temperature raw `0x0DFC` (bytes `[4]/[5]` are not parsed by `main.cpp`):
+
+```
+FE EF 0D FC 00 00 02 25 AA 55 1C
+```
+
+Temperature raw `0x0008`:
+
+```
+FE EF 00 08 00 00 02 25 AA 55 1B
+```
+
+Checksum verification (first controller→roaster example):
+
+```
+FE + EF + 05 + 00 + 08 + 03 + 02 + 25 + AA + 55 = 0x323  ->  & 0xFF = 0x23
+```
+

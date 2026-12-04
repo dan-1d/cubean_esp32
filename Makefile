@@ -24,7 +24,7 @@ QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
 
 .PHONY: help image shell idf set-target configure compile build menuconfig \
         flash monitor flash-monitor erase size clean fullclean fmt lint check-port \
-        qemu-configure qemu qemu-console qemu-menuconfig
+        qemu-configure qemu qemu-console qemu-menuconfig sim-qemu
 
 help: ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -64,6 +64,18 @@ qemu-configure: ## configure the separate QEMU build tree and sdkconfig
 
 qemu: qemu-configure ## build and run the firmware in QEMU with the IDF monitor
 	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) qemu monitor
+
+sim-qemu: qemu-configure ## run QEMU + the roaster simulator together (roaster on UART1)
+	$(COMPOSE) run --rm idf bash -lc '\
+	  rm -f /project/$(QEMU_BUILD)/roaster.sock; \
+	  python3 components/cubean_simulator.py \
+	    --unix /project/$(QEMU_BUILD)/roaster.sock --retry 600 --ticks 300 \
+	    --log /project/$(QEMU_BUILD)/cubean_sim.log \
+	    --csv /project/$(QEMU_BUILD)/cubean_sim.csv & \
+	  sim=$$!; \
+	  idf.py -B $(QEMU_BUILD) qemu \
+	    --qemu-extra-args="-serial unix:/project/$(QEMU_BUILD)/roaster.sock,server=on,wait=off"; \
+	  rc=$$?; kill $$sim 2>/dev/null; wait $$sim 2>/dev/null; exit $$rc'
 
 qemu-console: qemu-configure ## build and run QEMU's own stdio console (exit: Ctrl-A q)
 	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) qemu

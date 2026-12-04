@@ -87,6 +87,25 @@ docker compose exec cubean-qemu idf.py -B build-qemu gdb
 QEMU limitations relevant to this project: the CPU, UART0, flash, eFuse, timers and GDMA are emulated, but **Wi-Fi, Bluetooth, USB, I²C, GPIO matrix and the second UART are not**. QEMU is therefore useful for smoke tests and protocol/state-machine logic; the BLE stream and the UART link to the roaster's HW Control must still be validated on real hardware. Nothing in the emulated flow uses KVM or host devices.
 
 
+### Roaster simulator
+
+`components/cubean_simulator.py` stands in for the roaster's HW Control on the firmware's `ROASTER_UART` (`UART_NUM_1`) as a full-duplex virtual UART. It emits **roaster -> controller** status frames every 200 ms and parses the **controller -> roaster** control frames the ESP32 writes back. The roaster reports **temperature only**: the reading starts at 8 and climbs by `+2` per tick over a simulated minute (300 ticks), encoded to the firmware's big-endian temperature field at `[2]/[3]`; heat and fan fields are emitted as `0`. Heat power and fan speed are *commands* on the `controller -> roaster` direction and are decoded/logged by the simulator.
+
+```sh
+make sim-qemu                              # QEMU + simulator in one container, UART1 on a unix socket
+python3 components/cubean_simulator.py --help
+python3 components/cubean_simulator.py --stdout --ticks 3      # inspect raw 11-byte frames
+python3 components/cubean_simulator.py --stdout --temp-unit raw   # increment the raw ADC code instead of C
+python3 components/cubean_simulator.py --stdout --csv run.csv     # also record status frames to CSV
+```
+
+`make sim-qemu` runs both processes inside the `idf` container. QEMU adds an extra serial chardev (`-serial unix:.../roaster.sock`) which maps to `serial1` -> UART1, while its `mon:stdio` console stays on UART0. The simulator connects to that socket as a client and logs to `build-qemu/cubean_sim.log`. Transports: `--unix PATH`, `--tcp HOST:PORT`, `--device /dev/ttyUSB0`, `--pty`, or `--stdout` (default, write-only).
+
+`--csv PATH` records the values the controller receives (one row per **roaster -> controller** status frame) to a CSV with columns `elapsed_s, wall_time, tick, temp, unit, temp_raw, heat, fan, mode, state`. It is independent of `--log`/`--quiet` and flushes every row, so the file is readable while the simulator runs. `make sim-qemu` writes it to `build-qemu/cubean_sim.csv`.
+
+Frame layout (authoritative: `SkywalkerRoasterLab/Cubean/src/main.cpp`): `FE EF`, temperature MSB/LSB at `[2]/[3]` (status) or filter/`0x00` (control), heat at `[4]`, fan at `[5]`, mode at `[6]`, family/state at `[7]`, `AA 55` at `[8..9]`, `sum([0..9]) & 0xFF` at `[10]`. The default sweep is in degrees C (8, 10, 12, ...) encoded to the raw code the firmware decodes; `--temp-unit raw` increments the raw 12-bit code itself.
+
+
 ## Concepts
 
 The Cubean sensors and actuators are controlled by a PCB (HW Control). 
@@ -117,3 +136,8 @@ A 10K and 20K resistor divider on the "RX pin from roaster" is used.
 
 ## Supported Microcontrollers
 - ESP32S3
+
+# Bluetooth Design
+
+## References
+```https://dev.to/effessdev/esp-idf-bluetooth-le-tutorial-53c```
