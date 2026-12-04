@@ -68,7 +68,7 @@ qemu: qemu-configure ## build and run the firmware in QEMU with the IDF monitor
 sim-qemu: qemu-configure ## run QEMU + the roaster simulator together (roaster on UART1)
 	$(COMPOSE) run --rm idf bash -lc '\
 	  rm -f /project/$(QEMU_BUILD)/roaster.sock; \
-	  python3 components/cubean_simulator.py \
+	  python3 utilities/cubean_simulator.py \
 	    --unix /project/$(QEMU_BUILD)/roaster.sock --retry 600 --ticks 300 \
 	    --log /project/$(QEMU_BUILD)/cubean_sim.log \
 	    --csv /project/$(QEMU_BUILD)/cubean_sim.csv & \

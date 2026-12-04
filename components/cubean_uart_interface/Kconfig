@@ -1,0 +1,79 @@
+menu "Cubean UART interface"
+
+    config CUBEAN_UART_ENABLE_DEMO
+        bool "Start a Cubean UART interface demo in app_main"
+        default n
+        help
+            When enabled, app_main() constructs and starts the
+            cubean_uart_interface component using the settings below and logs the
+            roaster frames it receives. Intended for bring-up and the QEMU +
+            simulator flow (`make sim-qemu`). The application keeps ownership of
+            send timing; the component only sends the frames it is given.
+
+    choice CUBEAN_UART_TRANSPORT
+        prompt "Transport"
+        depends on CUBEAN_UART_ENABLE_DEMO
+        default CUBEAN_UART_TRANSPORT_PINS
+        config CUBEAN_UART_TRANSPORT_PINS
+            bool "Hardware GPIO pins"
+        config CUBEAN_UART_TRANSPORT_SERIAL
+            bool "Serial port (QEMU, no pin mapping)"
+    endchoice
+
+    config CUBEAN_UART_TX_GPIO
+        int "TX GPIO"
+        depends on CUBEAN_UART_ENABLE_DEMO && CUBEAN_UART_TRANSPORT_PINS
+        default 20
+        help
+            GPIO used for the ESP32 TX line to the roaster. Placeholder default
+            matches the USB-C D+ line; confirm on the actual board.
+
+    config CUBEAN_UART_RX_GPIO
+        int "RX GPIO"
+        depends on CUBEAN_UART_ENABLE_DEMO && CUBEAN_UART_TRANSPORT_PINS
+        default 19
+        help
+            GPIO used for the ESP32 RX line from the roaster (behind the
+            10K/20K divider). Placeholder default; confirm on the actual board.
+
+    config CUBEAN_UART_PORT
+        int "UART port number"
+        depends on CUBEAN_UART_ENABLE_DEMO
+        range 0 2
+        default 1
+        help
+            ESP32-S3 UART controller to use (0, 1 or 2). QEMU's
+            `-serial unix:...` chardev maps to UART1.
+
+    config CUBEAN_UART_BAUD_RATE
+        int "Baud rate"
+        depends on CUBEAN_UART_ENABLE_DEMO
+        default 9600
+        help
+            Roaster protocol default is 9600 baud.
+
+    choice CUBEAN_UART_PARITY
+        prompt "Parity"
+        depends on CUBEAN_UART_ENABLE_DEMO
+        default CUBEAN_UART_PARITY_NONE
+        config CUBEAN_UART_PARITY_NONE
+            bool "None"
+        config CUBEAN_UART_PARITY_EVEN
+            bool "Even"
+        config CUBEAN_UART_PARITY_ODD
+            bool "Odd"
+    endchoice
+
+    choice CUBEAN_UART_STOP_BITS
+        prompt "Stop bits"
+        depends on CUBEAN_UART_ENABLE_DEMO
+        default CUBEAN_UART_STOP_BITS_1
+        config CUBEAN_UART_STOP_BITS_1
+            bool "1"
+        config CUBEAN_UART_STOP_BITS_1_5
+            bool "1.5"
+        config CUBEAN_UART_STOP_BITS_2
+            bool "2"
+    endchoice
+
+endmenu

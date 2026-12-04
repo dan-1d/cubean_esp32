@@ -35,7 +35,7 @@ The firmware is built with the ESP-IDF CMake build system (see the ESP-IDF "Get 
 
 - `CMakeLists.txt` — project definition; the order `cmake_minimum_required()` → `include($ENV{IDF_PATH}/tools/cmake/project.cmake)` → `project(cubean_esp32)` is required by ESP-IDF.
 - `main/CMakeLists.txt` — `idf_component_register(...)` for the `main` component.
-- `main/main.c` — application entry point (`app_main`).
+- `main/main.cpp` — application entry point (`app_main`).
 - `sdkconfig.defaults` — default configuration; pins `CONFIG_IDF_TARGET="esp32s3"` so no explicit target selection is needed.
 - `components/<name>/` — additional ESP-IDF components (UART link to HW Control, BLE stream, MQTT bridge, ...). They are discovered automatically and pulled into `main` via `PRIV_REQUIRES`.
 - `sdkconfig` and `build/` — generated, not committed.
@@ -89,14 +89,14 @@ QEMU limitations relevant to this project: the CPU, UART0, flash, eFuse, timers 
 
 ### Roaster simulator
 
-`components/cubean_simulator.py` stands in for the roaster's HW Control on the firmware's `ROASTER_UART` (`UART_NUM_1`) as a full-duplex virtual UART. It emits **roaster -> controller** status frames every 200 ms and parses the **controller -> roaster** control frames the ESP32 writes back. The roaster reports **temperature only**: the reading starts at 8 and climbs by `+2` per tick over a simulated minute (300 ticks), encoded to the firmware's big-endian temperature field at `[2]/[3]`; heat and fan fields are emitted as `0`. Heat power and fan speed are *commands* on the `controller -> roaster` direction and are decoded/logged by the simulator.
+`utilities/cubean_simulator.py` stands in for the roaster's HW Control on the firmware's `ROASTER_UART` (`UART_NUM_1`) as a full-duplex virtual UART. It emits **roaster -> controller** status frames every 200 ms and parses the **controller -> roaster** control frames the ESP32 writes back. The roaster reports **temperature only**: the reading starts at 8 and climbs by `+2` per tick over a simulated minute (300 ticks), encoded to the firmware's big-endian temperature field at `[2]/[3]`; heat and fan fields are emitted as `0`. Heat power and fan speed are *commands* on the `controller -> roaster` direction and are decoded/logged by the simulator.
 
 ```sh
 make sim-qemu                              # QEMU + simulator in one container, UART1 on a unix socket
-python3 components/cubean_simulator.py --help
-python3 components/cubean_simulator.py --stdout --ticks 3      # inspect raw 11-byte frames
-python3 components/cubean_simulator.py --stdout --temp-unit raw   # increment the raw ADC code instead of C
-python3 components/cubean_simulator.py --stdout --csv run.csv     # also record status frames to CSV
+python3 utilities/cubean_simulator.py --help
+python3 utilities/cubean_simulator.py --stdout --ticks 3      # inspect raw 11-byte frames
+python3 utilities/cubean_simulator.py --stdout --temp-unit raw   # increment the raw ADC code instead of C
+python3 utilities/cubean_simulator.py --stdout --csv run.csv     # also record status frames to CSV
 ```
 
 `make sim-qemu` runs both processes inside the `idf` container. QEMU adds an extra serial chardev (`-serial unix:.../roaster.sock`) which maps to `serial1` -> UART1, while its `mon:stdio` console stays on UART0. The simulator connects to that socket as a client and logs to `build-qemu/cubean_sim.log`. Transports: `--unix PATH`, `--tcp HOST:PORT`, `--device /dev/ttyUSB0`, `--pty`, or `--stdout` (default, write-only).
@@ -140,4 +140,5 @@ A 10K and 20K resistor divider on the "RX pin from roaster" is used.
 # Bluetooth Design
 
 ## References
-```https://dev.to/effessdev/esp-idf-bluetooth-le-tutorial-53c```
+- ESP32```https://dev.to/effessdev/esp-idf-bluetooth-le-tutorial-53c```
+- ESP32 BLE use with Artisan communication, wifi setup, etc.. ```https://github.com/IiemB/Croaster/tree/master```

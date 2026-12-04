@@ -12,9 +12,22 @@
 
 #include "esp_log.h"
 
-static const char *TAG = "cubean";
+#if CONFIG_CUBEAN_UART_ENABLE_DEMO
+/* Implemented with C linkage in the C++ cubean_uart_interface component. */
+extern "C" void cubean_uart_demo_start(void);
+#endif
 
-void app_main(void)
+namespace
+{
+const char *TAG = "cubean";
+} // namespace
+
+/* app_main() is called from C code in esp_system, so it needs C linkage. */
+extern "C" void app_main(void)
 {
     ESP_LOGI(TAG, "Cubean ESP32 roaster controller starting (target %s)", CONFIG_IDF_TARGET);
+
+#if CONFIG_CUBEAN_UART_ENABLE_DEMO
+    cubean_uart_demo_start();
+#endif
 }

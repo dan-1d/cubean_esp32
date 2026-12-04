@@ -10,3 +10,10 @@
 # monitor`, so it must stay enabled there. `make qemu` picks this file up via
 # a separate QEMU build directory (see the Makefile).
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# Exercise the cubean_uart_interface component under QEMU: start the demo from
+# app_main and use the serial-port transport (the emulated UART is bound to a
+# chardev, so no GPIO pin mapping is performed).
+CONFIG_CUBEAN_UART_ENABLE_DEMO=y
+CONFIG_CUBEAN_UART_TRANSPORT_SERIAL=y
+CONFIG_CUBEAN_UART_PORT=1
