@@ -4,3 +4,8 @@
 # (an existing sdkconfig or the IDF_TARGET environment variable still wins).
 # `make set-target TARGET=esp32s3` regenerates sdkconfig from these defaults.
 CONFIG_IDF_TARGET="esp32s3"
+
+# Operate as a passive tap on the factory control panel by default: both D-/D+
+# are inputs and the ESP32 never drives the roaster UART. Select full control in
+# `make menuconfig` -> Cubean UART interface -> Operating mode.
+CONFIG_CUBEAN_UART_MODE_MONITOR=y

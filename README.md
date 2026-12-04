@@ -1,9 +1,86 @@
-# Cubean Coffee Roaster with ESP32
+# __CuLink__ Cubean Coffee Roaster with ESP32
 
 Goal: Use an ESP32-series microcontroller (ESP32S3) to control the Cubean (ITOP CBR-3) coffee roaster, and connect via Bluetooth LE to other applications and devices.
 
+CuLink can be used in two ways:
+- **Full control** of Cubean (send commands and receive data)
+- **Monitor-only** mode: receive data from roaster, and listen to control panel commands
 
-## Build Environment
+
+## Concepts
+
+The Cubean sensors and actuators are controlled by a PCB (`HW Control`). 
+HW Control is connected to a `System Controller` with a UART connection.
+The protocol between the HW Control and System Controller is described in: `https://skywiki.coffee/books/modifications/page/cubean`
+
+This ESP32 system operates as the System Controller (in Full control mode) or listens to the factory control panel System Controller (in Monitor-only mode).
+
+A Roast Controller is a user-facing device that displays sensor data during the roast (temperature), and produces control commands to the System Controller.
+A required Roast Controller is the Artisan Scope: `https://github.com/artisan-roaster-scope/artisan`
+
+The System Controller connects to the Roast Controller through several means:
+- Bluetooth data stream: to connect to external systems
+- Internal software interface: when the ESP32 acts as the roast controller directly, a separate software module is executing as Roast Controller
+
+The Bluetooth LE data stream must encapsulate the underlying wire protocol between the Roast Controller and System Controller.
+
+## Protocols between Roast Controller and System Controller
+The Cubean ESP32 System Controller supports the following protocols
+- Kaleido / HiBean via Bluetooth LE
+- MQTT via Bluetooth LE software bridge
+
+## Electrical Connections
+ESP32 connects to the Cubean UART interface using the ESP32 USB-C interface; however, it does not use the USB protocol and instead simply adapts the wires within the USB port: VBUS, GND, D+, and D-.
+D+ and D- are used as standard UART Rx or Tx signals.
+
+
+**Voltage Warning**
+UART input signals into the ESP32 MUST use a voltage divider to bring the roaster's +5 digital signal to 3.3V max.
+
+A 1K and 2K resistor divider on the roaster's `Tx` pins (connected to CuLink's `Rx` pins) should be used.
+
+```text
+Roaster_Tx: (+5V digital signal)
+  |
+ (1k)
+  |
+  -------- CuLink Rx input pin (~3.3V)
+  |
+ (2k)
+  |
+ GND
+```
+
+### Full Control Mode
+- Connect `D-` (GPIO19) to roaster's `HW Control Tx UART pin` (CuLink receives data fromo the HW Control unit)
+- Connect `D+` (GPIO20) to roaster's `HW Control Rx UART pin` (CuLink transmits data to the HW Control unit)
+
+### Monitor Mode
+- Connect `D-` (GPIO19) to roaster's `HW Control Tx UART pin` (CuLink receives data fromo the HW Control unit)
+- Connect `D+` (GPIO20) to factory control panel System Controller's `Tx UART pin` (CuLink receives data from Contol panel that goes to the HW Control Unit HW Control unit)
+- Maintain the factory connection between the factory control panel and HW Control Unit
+
+In monitor mode both lines are inputs, so the `cubean_uart_interface` component
+opens **two RX-only UARTs**: the roaster status stream on `UART1` (GPIO19) and the
+factory panel's command stream on `UART2` (GPIO20). Transmitting is disabled
+(`can_transmit() == false`, `send()` returns `false`). Select the mode in
+`make menuconfig` → *Cubean UART interface* → *Operating mode* (or via
+`CONFIG_CUBEAN_UART_MODE_MONITOR`); the panel endpoint is configured with
+`CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 20) and `CONFIG_CUBEAN_UART_PANEL_PORT`
+(default 2, must differ from the roaster UART port).
+
+
+## Supported Microcontrollers
+- ESP32S3
+
+# Bluetooth Design
+
+## References
+- ESP32```https://dev.to/effessdev/esp-idf-bluetooth-le-tutorial-53c```
+- ESP32 BLE use with Artisan communication, wifi setup, etc.. ```https://github.com/IiemB/Croaster/tree/master```
+
+
+# Build Environment
 
 ESP-IDF **v6.1.1** (latest stable) is used within a Docker container to build the project.
 
@@ -65,13 +142,26 @@ make qemu-menuconfig # menuconfig for the QEMU build
 ```
 
 Expected output (the app then returns to the idle task; the `cubean_uart`
-lines appear because `sdkconfig.qemu.defaults` enables the bring-up demo):
+lines appear because `sdkconfig.qemu.defaults` enables the bring-up demo, and
+monitor-only is the default operating mode):
 
 ```
-I (108) main_task: Calling app_main()
-I (108) cubean: Cubean ESP32 roaster controller starting (target esp32s3)
-I (164) cubean_uart: Cubean UART interface started (logging decoded temperature + raw frames)
-I (108) main_task: Returned from app_main()
+I (139) main_task: Calling app_main()
+I (139) cubean: Cubean ESP32 roaster controller starting (target esp32s3)
+I (139) cubean_uart: cubean_uart_rx RX listening on UART1 at 9600 baud
+I (149) cubean_uart: cubean_uart_pnl RX listening on UART2 at 9600 baud
+I (149) cubean_uart: monitor-only mode: roaster RX on UART1, panel RX on UART2 (TX disabled)
+I (149) cubean_uart: Cubean UART interface started in monitor-only mode (roaster RX on UART1, panel RX on UART2)
+I (149) main_task: Returned from app_main()
+```
+
+In full-control mode (select *Cubean UART interface* -> *Operating mode*, or set
+`CONFIG_CUBEAN_UART_MODE_FULL_CONTROL`) the same block shows one full-duplex
+channel and no panel RX:
+
+```
+I (156) cubean_uart: full-control mode: roaster RX/TX on UART1
+I (164) cubean_uart: Cubean UART interface started in full-control mode (roaster RX/TX on UART1)
 ```
 
 QEMU uses a **separate build tree and configuration** (`build-qemu/`, `sdkconfig.qemu`), generated from `sdkconfig.defaults` + `sdkconfig.qemu.defaults`. The latter sets `CONFIG_ESP_CONSOLE_SECONDARY_NONE=y`: QEMU does not emulate the USB-Serial-JTAG peripheral, and with the secondary USB console enabled (the hardware default) startup blocks in `usb_serial_jtag_conn_status_init()` waiting for a BBPLL calibration that never completes. The hardware build keeps the USB console because it is what mirrors UART0 logs to `/dev/ttyACM0` for `make monitor`.
@@ -86,7 +176,7 @@ docker compose run --rm --name cubean-qemu idf \
 docker compose exec cubean-qemu idf.py -B build-qemu gdb
 ```
 
-QEMU limitations relevant to this project: the CPU, UART0, flash, eFuse, timers and GDMA are emulated, but **Wi-Fi, Bluetooth, USB, I²C, GPIO matrix and the second UART are not**. QEMU is therefore useful for smoke tests and protocol/state-machine logic; the BLE stream and the UART link to the roaster's HW Control must still be validated on real hardware. Nothing in the emulated flow uses KVM or host devices.
+QEMU limitations relevant to this project: the CPU, UART peripherals (UART0/1/2), flash, eFuse, timers and GDMA are emulated, but **Wi-Fi, Bluetooth, USB, I²C and the GPIO matrix are not**, and only the UARTs bound to a serial chardev carry data. In monitor mode both RX channels (roaster on UART1, panel on UART2) come up under QEMU, but the panel line is only exercised with real hardware connected. QEMU is therefore useful for smoke tests and protocol/state-machine logic; the BLE stream and the UART link to the roaster's HW Control must still be validated on real hardware. Nothing in the emulated flow uses KVM or host devices.
 
 
 ### Roaster simulator
@@ -119,41 +209,3 @@ I (174) cubean_uart: RX bean_temp=7.9 C temperature_raw=3796 frame=FE EF 0E D4 0
 `--csv PATH` records the values the controller receives (one row per **roaster -> controller** status frame) to a CSV with columns `elapsed_s, wall_time, tick, temp_c, temp_raw, heat, fan, mode, state`. It is independent of `--log`/`--quiet` and flushes every row, so the file is readable while the simulator runs. `make sim-qemu` writes it to `build-qemu/cubean_sim.csv`.
 
 Frame layout (authoritative: `SkywalkerRoasterLab/Cubean/src/main.cpp`): `FE EF`, temperature MSB/LSB at `[2]/[3]` (status) or filter/`0x00` (control), heat at `[4]`, fan at `[5]`, mode at `[6]`, family/state at `[7]`, `AA 55` at `[8..9]`, `sum([0..9]) & 0xFF` at `[10]`. The default sweep is in degrees C (8, 10, 12, ...) encoded to the raw code the firmware decodes; `--temp-unit raw` increments the raw 12-bit code itself.
-
-
-## Concepts
-
-The Cubean sensors and actuators are controlled by a PCB (HW Control). 
-HW Control is connected to a System Controller with a UART connection.
-The protocol between the HW Control and System Controller is described in: `https://skywiki.coffee/books/modifications/page/cubean`
-
-This ESP32 system operates as the System Controller.
-
-A Roast Controller is a user-facing device that displays sensor data during the roast (temperature), and produces control commands to the System Controller.
-A required Roast Controller is the Artisan Scope: `https://github.com/artisan-roaster-scope/artisan`
-
-The System Controller connects to the Roast Controller through several means:
-- Bluetooth data stream: to connect to external systems
-- Internal software interface: when the ESP32 acts as the roast controller directly, a separate software module is executing as Roast Controller
-
-The Bluetooth LE data stream must encapsulate the underlying wire protocol between the Roast Controller and System Controller.
-
-## Protocols between Roast Controller and System Controller
-The Cubean ESP32 System Controller supports the following protocols
-- Kaleido / HiBean via Bluetooth LE
-- MQTT via Bluetooth LE software bridge
-
-## Electrical Connections
-ESP32 connects to the Cubean UART interface using the ESP32 USB-C interface; however, it does not use the USB protocol and instead simply adapts the wires within the USB port: VBUS, GND, D+, and D- where D+ and D- are used for the Tx and Rx to/from the roaster's UART.
-
-D+ and D- MUST use a voltage divider to bring the roaster's +5 digital signal to 3.3V max.
-A 10K and 20K resistor divider on the "RX pin from roaster" is used.
-
-## Supported Microcontrollers
-- ESP32S3
-
-# Bluetooth Design
-
-## References
-- ESP32```https://dev.to/effessdev/esp-idf-bluetooth-le-tutorial-53c```
-- ESP32 BLE use with Artisan communication, wifi setup, etc.. ```https://github.com/IiemB/Croaster/tree/master```

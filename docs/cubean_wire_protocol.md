@@ -140,6 +140,13 @@ The panel is a separate listen-only UART. Its frame is the same 11-byte
 (`panelState`, used to select the temperature curve family). It does not read
 the other panel bytes.
 
+In **monitor-only mode** this component taps exactly that line: D+ (GPIO20)
+becomes the RX input of a second UART controller, the factory panel keeps driving
+the HW Control over its own cable, and the ESP32 decodes the tapped frames with
+the control-frame layout (`ControllerToRoasterFrame::deserialize()`), delivering
+them through `IFrameListener::on_control_frame()`. See §3.1 of
+`docs/spec_cubean_wire_protocol.md`.
+
 ---
 
 ## Frame examples

@@ -22,13 +22,28 @@ menu "Cubean UART interface"
             bool "Serial port (QEMU, no pin mapping)"
     endchoice
 
+    choice CUBEAN_UART_MODE
+        prompt "Operating mode"
+        default CUBEAN_UART_MODE_MONITOR
+        help
+            Full control: the ESP32 is the System Controller (D- = roaster RX,
+            D+ = roaster TX). Monitor only: the factory control panel stays
+            connected to the HW Control and the ESP32 only listens (D- =
+            roaster RX, D+ = panel TX -> ESP RX on a second UART).
+        config CUBEAN_UART_MODE_FULL_CONTROL
+            bool "Full control (D- = roaster RX, D+ = roaster TX)"
+        config CUBEAN_UART_MODE_MONITOR
+            bool "Monitor only (D- = roaster RX, D+ = panel TX -> ESP RX)"
+    endchoice
+
     config CUBEAN_UART_TX_GPIO
         int "TX GPIO"
         depends on CUBEAN_UART_ENABLE_DEMO && CUBEAN_UART_TRANSPORT_PINS
         default 20
         help
             GPIO used for the ESP32 TX line to the roaster. Placeholder default
-            matches the USB-C D+ line; confirm on the actual board.
+            matches the USB-C D+ line; confirm on the actual board. Unused in
+            monitor-only mode, where D+ is the panel RX input.
 
     config CUBEAN_UART_RX_GPIO
         int "RX GPIO"
@@ -36,7 +51,24 @@ menu "Cubean UART interface"
         default 19
         help
             GPIO used for the ESP32 RX line from the roaster (behind the
-            10K/20K divider). Placeholder default; confirm on the actual board.
+            1K/2K divider). Placeholder default; confirm on the actual board.
+
+    config CUBEAN_UART_PANEL_RX_GPIO
+        int "Panel RX GPIO (D+)"
+        depends on CUBEAN_UART_ENABLE_DEMO && CUBEAN_UART_TRANSPORT_PINS && CUBEAN_UART_MODE_MONITOR
+        default 20
+        help
+            GPIO used for the monitor-only RX line that taps the factory control
+            panel's Tx pin (D+, behind a 1K/2K divider).
+
+    config CUBEAN_UART_PANEL_PORT
+        int "Panel UART port number"
+        depends on CUBEAN_UART_ENABLE_DEMO && CUBEAN_UART_MODE_MONITOR
+        range 0 2
+        default 2
+        help
+            ESP32-S3 UART controller used for the panel RX line in monitor-only
+            mode. Must differ from the roaster UART port above.
 
     config CUBEAN_UART_PORT
         int "UART port number"

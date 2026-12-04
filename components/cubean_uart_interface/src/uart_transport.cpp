@@ -2,12 +2,16 @@
  * UART driver + FreeRTOS RX task implementation for the Cubean roaster link.
  *
  * Uses the ESP-IDF UART driver (event queue + uart_read_bytes) and delivers
- * validated RoasterToControllerFrame objects to the registered listener.
+ * validated frame objects to the registered listener. Each UART is wrapped in
+ * a UartRxChannel (driver + queue + task + deframer); full-control mode runs
+ * one channel (roaster RX/TX), monitor-only mode runs two (roaster RX + panel
+ * RX).
  */
 #include "uart_transport.hpp"
 
 #include <algorithm>
 #include <array>
+#include <utility>
 #include <vector>
 
 #include "driver/uart.h"
@@ -75,16 +79,17 @@ uart_sclk_t to_source_clock()
 
 } // namespace
 
-bool UartTransportBase::start(const CubeanUartConfig &config)
+bool UartRxChannel::start(const char *task_name, int port, const CubeanUartConfig &config, int rx_buffer_size,
+                          int tx_buffer_size, const PinBinder &bind_pins, FrameCallback on_frame)
 {
     if (running_)
     {
         return true;
     }
 
-    config_ = config;
-    port_ = config.serial_port;
-    const uart_port_t port = static_cast<uart_port_t>(port_);
+    port_ = port;
+    on_frame_ = std::move(on_frame);
+    const uart_port_t uart_port = static_cast<uart_port_t>(port_);
 
     uart_config_t uart_cfg = {};
     uart_cfg.baud_rate = config.baud_rate;
@@ -95,21 +100,20 @@ bool UartTransportBase::start(const CubeanUartConfig &config)
     uart_cfg.rx_flow_ctrl_thresh = 0;
     uart_cfg.source_clk = to_source_clock();
 
-    esp_err_t err = uart_param_config(port, &uart_cfg);
+    esp_err_t err = uart_param_config(uart_port, &uart_cfg);
     if (err != ESP_OK)
     {
         ESP_LOGE(TAG, "uart_param_config(UART%d) failed: %s", port_, esp_err_to_name(err));
         return false;
     }
 
-    if (!configure_pins(port_, config))
+    if (!bind_pins(port_))
     {
-        ESP_LOGE(TAG, "transport pin configuration failed for UART%d", port_);
+        ESP_LOGE(TAG, "pin configuration failed for UART%d", port_);
         return false;
     }
 
-    err = uart_driver_install(port, config.rx_buffer_size, config.tx_buffer_size, config.event_queue_size,
-                              &event_queue_, 0);
+    err = uart_driver_install(uart_port, rx_buffer_size, tx_buffer_size, config.event_queue_size, &event_queue_, 0);
     if (err != ESP_OK)
     {
         ESP_LOGE(TAG, "uart_driver_install(UART%d) failed: %s", port_, esp_err_to_name(err));
@@ -121,22 +125,78 @@ bool UartTransportBase::start(const CubeanUartConfig &config)
     exited_ = false;
     running_ = true;
 
-    if (xTaskCreate(rx_task_entry, "cubean_uart", static_cast<uint32_t>(config.task_stack_size), this,
+    if (xTaskCreate(task_entry, task_name, static_cast<uint32_t>(config.task_stack_size), this,
                     static_cast<UBaseType_t>(config.task_priority), &task_) != pdPASS)
     {
-        ESP_LOGE(TAG, "failed to create UART RX task");
+        ESP_LOGE(TAG, "failed to create the %s RX task", task_name);
         running_ = false;
         task_ = nullptr;
-        uart_driver_delete(port);
+        uart_driver_delete(uart_port);
         event_queue_ = nullptr;
         return false;
     }
 
-    ESP_LOGI(TAG, "started on UART%d at %d baud", port_, config.baud_rate);
+    ESP_LOGI(TAG, "%s RX listening on UART%d at %d baud", task_name, port_, config.baud_rate);
     return true;
 }
 
-void UartTransportBase::stop()
+bool UartTransportBase::start(const CubeanUartConfig &config)
+{
+    if (roaster_rx_.running())
+    {
+        return true;
+    }
+
+    config_ = config;
+    port_ = config.serial_port;
+    can_transmit_ = (config.mode == Mode::FullControl);
+    tx_disabled_warned_ = false;
+
+    if (config.mode == Mode::MonitorOnly && config.panel_serial_port == port_)
+    {
+        ESP_LOGE(TAG, "monitor-only mode needs two UARTs, but the panel port equals the roaster port (%d)", port_);
+        return false;
+    }
+
+    // Roaster channel: D- as RX, plus D+ as TX in full-control mode (the pin
+    // binding hook leaves TX unmapped in monitor-only mode).
+    if (!roaster_rx_.start(
+            "cubean_uart_rx", port_, config, config.rx_buffer_size, config.tx_buffer_size,
+            [this](int port) { return configure_pins(port, config_); },
+            [this](const std::array<std::uint8_t, FRAME_LEN> &raw) { dispatch_roaster_frame(raw); }))
+    {
+        ESP_LOGE(TAG, "failed to start the roaster RX channel on UART%d", port_);
+        return false;
+    }
+
+    if (config.mode == Mode::MonitorOnly)
+    {
+        // Panel channel: D+ tapped as a second, RX-only line. No TX buffer.
+        const int panel_buffer = config.panel_rx_buffer_size > 0 ? config.panel_rx_buffer_size : config.rx_buffer_size;
+        if (!panel_rx_.start(
+                "cubean_uart_pnl", config.panel_serial_port, config, panel_buffer, 0,
+                [this](int port) { return configure_panel_pins(port, config_); },
+                [this](const std::array<std::uint8_t, FRAME_LEN> &raw) { dispatch_panel_frame(raw); }))
+        {
+            ESP_LOGE(TAG, "failed to start the panel RX channel on UART%d", config.panel_serial_port);
+            roaster_rx_.stop();
+            return false;
+        }
+    }
+
+    if (config.mode == Mode::MonitorOnly)
+    {
+        ESP_LOGI(TAG, "monitor-only mode: roaster RX on UART%d, panel RX on UART%d (TX disabled)", port_,
+                 config.panel_serial_port);
+    }
+    else
+    {
+        ESP_LOGI(TAG, "full-control mode: roaster RX/TX on UART%d", port_);
+    }
+    return true;
+}
+
+void UartRxChannel::stop()
 {
     if (!running_ && task_ == nullptr && event_queue_ == nullptr)
     {
@@ -164,11 +224,34 @@ void UartTransportBase::stop()
         event_queue_ = nullptr;
     }
     parser_.reset();
+    on_frame_ = nullptr;
+    port_ = -1;
+}
+
+void UartTransportBase::stop()
+{
+    // Panel first: it was started last and depends on the roaster channel only
+    // for bookkeeping, so tearing it down first keeps the order symmetric.
+    panel_rx_.stop();
+    roaster_rx_.stop();
+    tx_disabled_warned_ = false;
 }
 
 bool UartTransportBase::send(const ControllerToRoasterFrame &frame)
 {
-    if (!running_)
+    if (!can_transmit_)
+    {
+        // Monitor-only: D+ is an input (factory panel Tx), so nothing may be
+        // driven onto it. Report the misconfiguration once, not per call.
+        if (!tx_disabled_warned_)
+        {
+            ESP_LOGW(TAG, "send() ignored: transmit is disabled in monitor-only mode");
+            tx_disabled_warned_ = true;
+        }
+        return false;
+    }
+
+    if (!roaster_rx_.running())
     {
         return false;
     }
@@ -184,15 +267,15 @@ bool UartTransportBase::send(const ControllerToRoasterFrame &frame)
     return uart_wait_tx_done(port, pdMS_TO_TICKS(100)) == ESP_OK;
 }
 
-void UartTransportBase::rx_task_entry(void *arg)
+void UartRxChannel::task_entry(void *arg)
 {
-    static_cast<UartTransportBase *>(arg)->rx_loop();
+    static_cast<UartRxChannel *>(arg)->loop();
     vTaskDelete(nullptr);
 }
 
-void UartTransportBase::rx_loop()
+void UartRxChannel::loop()
 {
-    const uart_port_t port = static_cast<uart_port_t>(port_);
+    const uart_port_t uart_port = static_cast<uart_port_t>(port_);
     uart_event_t event = {};
     std::array<std::uint8_t, 256> buffer = {};
 
@@ -211,7 +294,7 @@ void UartTransportBase::rx_loop()
             while (remaining > 0 && running_)
             {
                 const std::size_t chunk = std::min(remaining, buffer.size());
-                const int read = uart_read_bytes(port, buffer.data(), chunk, pdMS_TO_TICKS(20));
+                const int read = uart_read_bytes(uart_port, buffer.data(), chunk, pdMS_TO_TICKS(20));
                 if (read <= 0)
                 {
                     break;
@@ -224,7 +307,7 @@ void UartTransportBase::rx_loop()
         case UART_FIFO_OVF:
         case UART_BUFFER_FULL:
             ESP_LOGW(TAG, "UART RX overflow on UART%d, flushing", port_);
-            uart_flush_input(port);
+            uart_flush_input(uart_port);
             xQueueReset(event_queue_);
             parser_.reset();
             break;
@@ -240,29 +323,67 @@ void UartTransportBase::rx_loop()
     exited_ = true;
 }
 
-void UartTransportBase::process_bytes(const std::uint8_t *data, std::size_t len)
+void UartRxChannel::process_bytes(const std::uint8_t *data, std::size_t len)
 {
     std::vector<std::array<std::uint8_t, FRAME_LEN>> frames;
     parser_.feed(data, len, frames);
 
-    if (listener_ == nullptr)
+    if (!on_frame_)
     {
         return;
     }
 
     for (const auto &raw : frames)
     {
-        const auto frame = RoasterToControllerFrame::parse(raw);
-        if (frame)
-        {
-            listener_->on_roaster_frame(*frame);
-        }
+        on_frame_(raw);
+    }
+}
+
+void UartTransportBase::dispatch_roaster_frame(const std::array<std::uint8_t, FRAME_LEN> &raw)
+{
+    if (listener_ == nullptr)
+    {
+        return;
+    }
+
+    const auto frame = RoasterToControllerFrame::parse(raw);
+    if (frame)
+    {
+        listener_->on_roaster_frame(*frame);
+    }
+}
+
+void UartTransportBase::dispatch_panel_frame(const std::array<std::uint8_t, FRAME_LEN> &raw)
+{
+    if (listener_ == nullptr)
+    {
+        return;
+    }
+
+    // Panel frames use the control-frame layout, so the same struct that is
+    // serialised for TX decodes them.
+    const auto frame = ControllerToRoasterFrame::deserialize(raw);
+    if (frame)
+    {
+        listener_->on_control_frame(*frame);
     }
 }
 
 bool HardwareUartInterface::configure_pins(int port, const CubeanUartConfig &config)
 {
-    return uart_set_pin(static_cast<uart_port_t>(port), config.tx_gpio, config.rx_gpio, UART_PIN_NO_CHANGE,
+    // Monitor-only: D+ carries the factory panel's Tx line into the ESP32, so
+    // the roaster channel must not drive it. UART_PIN_NO_CHANGE leaves the TX
+    // pin unassigned in the GPIO matrix.
+    const int tx_gpio = (config.mode == Mode::MonitorOnly) ? UART_PIN_NO_CHANGE : config.tx_gpio;
+    return uart_set_pin(static_cast<uart_port_t>(port), tx_gpio, config.rx_gpio, UART_PIN_NO_CHANGE,
+                        UART_PIN_NO_CHANGE) == ESP_OK;
+}
+
+bool HardwareUartInterface::configure_panel_pins(int port, const CubeanUartConfig &config)
+{
+    // Panel tap is RX only: the factory panel keeps driving the line towards
+    // the HW Control, and the ESP32 only listens.
+    return uart_set_pin(static_cast<uart_port_t>(port), UART_PIN_NO_CHANGE, config.panel_rx_gpio, UART_PIN_NO_CHANGE,
                         UART_PIN_NO_CHANGE) == ESP_OK;
 }
 
@@ -270,6 +391,15 @@ bool QemuUartInterface::configure_pins(int port, const CubeanUartConfig &config)
 {
     // QEMU binds the emulated UART to a serial chardev; the GPIO matrix is not
     // emulated, so pin assignment is intentionally skipped.
+    (void)port;
+    (void)config;
+    return true;
+}
+
+bool QemuUartInterface::configure_panel_pins(int port, const CubeanUartConfig &config)
+{
+    // Same as configure_pins(): the second emulated UART is bound to its own
+    // chardev and needs no pin mapping.
     (void)port;
     (void)config;
     return true;

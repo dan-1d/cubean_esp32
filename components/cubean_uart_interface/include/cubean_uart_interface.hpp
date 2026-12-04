@@ -18,14 +18,24 @@ namespace cubean
 {
 
 /*
- * Receives validated Roaster -> Controller frames. Callbacks run in the UART RX
- * task context, so implementations must not block.
+ * Receives validated frames. Callbacks run in the UART RX task context, so
+ * implementations must not block. In Mode::MonitorOnly the two channels run in
+ * separate RX tasks, so the listener must be re-entrant.
  */
 class IFrameListener
 {
   public:
     virtual ~IFrameListener() = default;
+
+    // Roaster -> Controller status frame (roaster channel, as in full control).
     virtual void on_roaster_frame(const RoasterToControllerFrame &frame) = 0;
+
+    // Controller -> Roaster control frame observed on the factory panel line
+    // (panel channel, Mode::MonitorOnly only). Default no-op so full-control
+    // listeners do not need to implement it.
+    virtual void on_control_frame(const ControllerToRoasterFrame &frame)
+    {
+    }
 };
 
 /*
@@ -36,15 +46,22 @@ class CubeanUartInterface
   public:
     virtual ~CubeanUartInterface() = default;
 
-    // Configure, install the driver and start the RX task. Returns false on any
-    // uart_* error. Calling start() twice is a no-op that returns true.
+    // Configure, install the driver(s) and start the RX task(s). Returns false on
+    // any uart_* error. Calling start() twice is a no-op that returns true.
     virtual bool start(const CubeanUartConfig &config) = 0;
 
-    // Stop the RX task and delete the driver. Safe to call when not started.
+    // Stop the RX task(s) and delete the driver(s). Safe to call when not started.
     virtual void stop() = 0;
 
     // Serialise and transmit one control frame. Safe to call from any task.
+    // Always returns false in Mode::MonitorOnly, where D+ is an input.
     virtual bool send(const ControllerToRoasterFrame &frame) = 0;
+
+    // True when the interface owns D+ as a TX line (Mode::FullControl).
+    virtual bool can_transmit() const = 0;
+
+    // True while the factory-panel RX channel is running (Mode::MonitorOnly).
+    virtual bool monitoring_panel() const = 0;
 
     // Register (or clear, with nullptr) the frame listener. Not thread-safe with
     // respect to a concurrently running RX task; set it before start().

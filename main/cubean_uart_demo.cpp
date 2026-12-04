@@ -5,8 +5,9 @@
  * components/cubean_uart_interface/Kconfig). It constructs the UART interface
  * from the Kconfig defaults, converts every received roaster frame into
  * engineering units with cubean_metric_handler and logs the decoded bean
- * temperature together with the raw 11-byte frame. Send timing stays with the
- * application, so the demo never transmits.
+ * temperature together with the raw 11-byte frame. In monitor-only mode it also
+ * logs the control frames tapped from the factory panel line. Send timing stays
+ * with the application, so the demo never transmits.
  *
  * It lives in the application component because it composes two components:
  * cubean_uart_interface owns the UART link and cubean_metric_handler converts
@@ -57,7 +58,8 @@ FrameHex format_frame(const std::array<std::uint8_t, cubean::FRAME_LEN> &frame)
 /*
  * Decodes each received frame into metrics and logs the result: the bean
  * temperature in degrees Celsius (LOW/HIGH family curve chosen by the metric
- * handler) plus the raw frame it came from.
+ * handler) plus the raw frame it came from. In monitor-only mode the factory
+ * panel's control frames are logged as well.
  */
 class LoggingListener : public cubean::IFrameListener
 {
@@ -69,6 +71,15 @@ class LoggingListener : public cubean::IFrameListener
 
         ESP_LOGI(TAG, "RX bean_temp=%.1f C temperature_raw=0x%04X frame=%s", metrics.bean_temp_c,
                  static_cast<unsigned>(frame.temperature_raw), hex.data());
+    }
+
+    // Monitor-only: the factory panel's command stream, tapped on D+.
+    void on_control_frame(const cubean::ControllerToRoasterFrame &frame) override
+    {
+        ESP_LOGI(TAG, "RX panel>hw filter=%u heat=%u fan=%u mode=0x%02X family=0x%02X state=0x%X",
+                 static_cast<unsigned>(frame.filter), static_cast<unsigned>(frame.heat),
+                 static_cast<unsigned>(frame.fan), static_cast<unsigned>(frame.mode),
+                 static_cast<unsigned>(frame.family), static_cast<unsigned>(frame.state));
     }
 
   private:
@@ -83,12 +94,25 @@ extern "C" void cubean_uart_demo_start(void)
 {
     cubean::CubeanUartConfig config;
 
+#if defined(CONFIG_CUBEAN_UART_MODE_MONITOR)
+    config.mode = cubean::Mode::MonitorOnly;
+#else
+    config.mode = cubean::Mode::FullControl;
+#endif
+
 #if defined(CONFIG_CUBEAN_UART_TRANSPORT_PINS)
     config.transport = cubean::Transport::Pins;
     config.tx_gpio = CONFIG_CUBEAN_UART_TX_GPIO;
     config.rx_gpio = CONFIG_CUBEAN_UART_RX_GPIO;
+#if defined(CONFIG_CUBEAN_UART_MODE_MONITOR)
+    config.panel_rx_gpio = CONFIG_CUBEAN_UART_PANEL_RX_GPIO;
+#endif
 #else
     config.transport = cubean::Transport::SerialPort;
+#endif
+
+#if defined(CONFIG_CUBEAN_UART_MODE_MONITOR)
+    config.panel_serial_port = CONFIG_CUBEAN_UART_PANEL_PORT;
 #endif
 
     config.serial_port = CONFIG_CUBEAN_UART_PORT;
@@ -118,7 +142,17 @@ extern "C" void cubean_uart_demo_start(void)
         g_interface.reset();
         return;
     }
-    ESP_LOGI(TAG, "Cubean UART interface started (logging decoded temperature + raw frames)");
+
+    if (config.mode == cubean::Mode::MonitorOnly)
+    {
+        ESP_LOGI(TAG, "Cubean UART interface started in monitor-only mode (roaster RX on UART%d, panel RX on UART%d)",
+                 config.serial_port, config.panel_serial_port);
+    }
+    else
+    {
+        ESP_LOGI(TAG, "Cubean UART interface started in full-control mode (roaster RX/TX on UART%d)",
+                 config.serial_port);
+    }
 }
 
 #endif // CONFIG_CUBEAN_UART_ENABLE_DEMO
