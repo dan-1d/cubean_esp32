@@ -21,6 +21,7 @@ make image                 # build the container (first run pulls ~4 GB)
 make set-target            # idf.py set-target esp32s3
 make build                 # idf.py build
 make flash-monitor         # flash + serial monitor on /dev/ttyACM0 (PORT=... to override)
+make qemu                  # run the firmware in the emulated ESP32-S3 (see below)
 make menuconfig            # interactive configuration
 make shell                 # arbitrary work inside the environment
 ```
@@ -53,10 +54,44 @@ Build steps from the ESP-IDF guide and their containerised equivalents:
 `make build` calls `idf.py build`, which drives CMake + Ninja in `build/`. To drive CMake directly, `make configure` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3`) and `make compile` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
 
 
+## Running in QEMU
+
+Espressif's QEMU fork and `idf.py qemu` are already part of the build image, so no host tooling or device is needed (`make flash` remains hardware-only). `idf.py qemu` builds the firmware, merges the flash image into `build-qemu/qemu_flash.bin`, generates `build-qemu/qemu_efuse.bin`, and boots the emulated ESP32-S3:
+
+```sh
+make qemu            # build + run, with the IDF monitor attached (exit: Ctrl-])
+make qemu-console    # build + run with QEMU's own stdio console (exit: Ctrl-A, q, Enter)
+make qemu-menuconfig # menuconfig for the QEMU build
+```
+
+Expected output (the app then returns to the idle task):
+
+```
+I (108) main_task: Calling app_main()
+I (108) cubean: Cubean ESP32 roaster controller starting (target esp32s3)
+I (108) main_task: Returned from app_main()
+```
+
+QEMU uses a **separate build tree and configuration** (`build-qemu/`, `sdkconfig.qemu`), generated from `sdkconfig.defaults` + `sdkconfig.qemu.defaults`. The latter sets `CONFIG_ESP_CONSOLE_SECONDARY_NONE=y`: QEMU does not emulate the USB-Serial-JTAG peripheral, and with the secondary USB console enabled (the hardware default) startup blocks in `usb_serial_jtag_conn_status_init()` waiting for a BBPLL calibration that never completes. The hardware build keeps the USB console because it is what mirrors UART0 logs to `/dev/ttyACM0` for `make monitor`.
+
+To debug with GDB, use a named container so both terminals share the QEMU network namespace:
+
+```sh
+# terminal 1: start QEMU and wait for GDB
+docker compose run --rm --name cubean-qemu idf \
+  idf.py -B build-qemu qemu --gdb monitor
+# terminal 2: attach
+docker compose exec cubean-qemu idf.py -B build-qemu gdb
+```
+
+QEMU limitations relevant to this project: the CPU, UART0, flash, eFuse, timers and GDMA are emulated, but **Wi-Fi, Bluetooth, USB, I²C, GPIO matrix and the second UART are not**. QEMU is therefore useful for smoke tests and protocol/state-machine logic; the BLE stream and the UART link to the roaster's HW Control must still be validated on real hardware. Nothing in the emulated flow uses KVM or host devices.
+
+
 ## Concepts
 
 The Cubean sensors and actuators are controlled by a PCB (HW Control). 
 HW Control is connected to a System Controller with a UART connection.
+The protocol between the HW Control and System Controller is described in: `https://skywiki.coffee/books/modifications/page/cubean`
 
 This ESP32 system operates as the System Controller.
 

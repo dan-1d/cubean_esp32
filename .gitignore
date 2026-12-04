@@ -1,8 +1,11 @@
 # ESP-IDF build output
 build/
+build-qemu/
 managed_components/
 sdkconfig
 sdkconfig.old
+sdkconfig.qemu
+sdkconfig.qemu.old
 *.bin
 *.elf
 *.map

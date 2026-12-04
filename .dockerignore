@@ -1,9 +1,12 @@
 .git
 .gitignore
 build
+build-qemu
 managed_components
 sdkconfig
 sdkconfig.old
+sdkconfig.qemu
+sdkconfig.qemu.old
 dependencies.lock
 .ccache
 **/__pycache__

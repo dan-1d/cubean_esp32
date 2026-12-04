@@ -1,0 +1,12 @@
+# Additional ESP-IDF defaults for running the firmware in QEMU.
+#
+# QEMU does not emulate the ESP32-S3 USB-Serial-JTAG peripheral. With the
+# secondary USB-Serial-JTAG console enabled (the hardware default), startup
+# runs usb_serial_jtag_conn_status_init(), which waits for BBPLL calibration
+# that QEMU never completes, so the boot hangs before app_main().
+#
+# Keep this out of sdkconfig.defaults: on real hardware the USB-Serial-JTAG
+# secondary console is what mirrors UART0 logs to /dev/ttyACM0 for `make
+# monitor`, so it must stay enabled there. `make qemu` picks this file up via
+# a separate QEMU build directory (see the Makefile).
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

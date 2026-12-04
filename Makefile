@@ -15,8 +15,16 @@ IMAGE       ?= cubean-esp32-idf:$(IDF_VERSION)
 COMPOSE     ?= docker compose
 ARGS        ?=
 
+# QEMU emulation (see README "Running in QEMU"). QEMU needs its own sdkconfig
+# because the USB-Serial-JTAG secondary console used on hardware is not
+# emulated; keep the QEMU build tree separate from the hardware one.
+QEMU_BUILD      ?= build-qemu
+QEMU_SDKCONFIG  ?= sdkconfig.qemu
+QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
+
 .PHONY: help image shell idf set-target configure compile build menuconfig \
-        flash monitor flash-monitor erase size clean fullclean fmt lint check-port
+        flash monitor flash-monitor erase size clean fullclean fmt lint check-port \
+        qemu-configure qemu qemu-console qemu-menuconfig
 
 help: ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -47,6 +55,21 @@ compile: ## compile the already-configured CMake build tree (cmake --build build
 
 build: ## configure and build the firmware (idf.py build, i.e. CMake + Ninja)
 	$(COMPOSE) run --rm idf idf.py build
+
+qemu-configure: ## configure the separate QEMU build tree and sdkconfig
+	$(COMPOSE) run --rm idf cmake -B $(QEMU_BUILD) -G Ninja \
+	  -DIDF_TARGET=$(TARGET) \
+	  -DSDKCONFIG=$(QEMU_SDKCONFIG) \
+	  -DSDKCONFIG_DEFAULTS="$(QEMU_SDKCONFIG_DEFAULTS)"
+
+qemu: qemu-configure ## build and run the firmware in QEMU with the IDF monitor
+	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) qemu monitor
+
+qemu-console: qemu-configure ## build and run QEMU's own stdio console (exit: Ctrl-A q)
+	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) qemu
+
+qemu-menuconfig: qemu-configure ## configure the QEMU build (sdkconfig.qemu)
+	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) menuconfig
 
 menuconfig: ## open the interactive project configuration
 	$(COMPOSE) run --rm idf idf.py menuconfig
