@@ -45,7 +45,7 @@ menu "Cubean BLE stream (HiBean)"
     config CUBEAN_BLE_DUMMY_SOURCE
         bool "Feed dummy roaster data over BLE (no UART, BLE bring-up)"
         depends on CUBEAN_BLE_ENABLE
-        default n
+        default y
         help
             Runs the NUS/TC4-HiBean bridge on synthetic roaster status frames
             instead of the Cubean UART. The UART peripheral and its GPIOs
@@ -55,6 +55,11 @@ menu "Cubean BLE stream (HiBean)"
             HiBean / Artisan can discover and read the device without the
             roaster connected. Temperature readings are a fixed synthetic
             profile, not measurements.
+
+            Enabled by default so a freshly configured build advertises and
+            serves dummy TC4 data over BLE out of the box. Disable it to use
+            the real roaster UART on GPIO19/20 (which then conflicts with the
+            USB-Serial/JTAG console on those pins).
 
     config CUBEAN_BLE_DUMMY_INTERVAL_MS
         int "Dummy roaster frame interval (ms)"

@@ -21,5 +21,9 @@ CONFIG_CUBEAN_UART_PORT=1
 
 # QEMU does not emulate the Bluetooth controller/host. Keep Bluetooth off so the
 # sdkconfig.defaults BT settings do not leak into the emulated build; the
-# BLE stream component then compiles its stub implementation.
+# BLE stream component then compiles its stub implementation. Disable the BLE
+# features explicitly too: sdkconfig.defaults enables them, and they depend on
+# Bluetooth, so leaving them set would raise Kconfig dependency warnings.
 # CONFIG_BT_ENABLED is not set
+# CONFIG_CUBEAN_BLE_ENABLE is not set
+# CONFIG_CUBEAN_BLE_DUMMY_SOURCE is not set

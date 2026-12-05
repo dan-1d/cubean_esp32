@@ -11,14 +11,27 @@ CONFIG_IDF_TARGET="esp32s3"
 CONFIG_CUBEAN_UART_MODE_MONITOR=y
 
 # Bluetooth LE (NimBLE host) powers the Nordic UART Service used by HiBean /
-# Artisan in TC4 mode. The BLE bridge is started from app_main by default; turn
-# it off in `make menuconfig` -> Cubean BLE stream (HiBean) if only the UART
-# bring-up is wanted. QEMU does not emulate Bluetooth; sdkconfig.qemu.defaults
-# turns this back off for the emulated build.
+# Artisan in TC4 mode. The BLE bridge is started from app_main by default and
+# serves a synthetic roaster profile (no UART) so a BLE scanner / HiBean /
+# Artisan can discover and read the device without the roaster connected.
+# QEMU does not emulate Bluetooth; sdkconfig.qemu.defaults turns this back off
+# for the emulated build.
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
 CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
 CONFIG_BT_NIMBLE_GATT_SERVER=y
 CONFIG_CUBEAN_BLE_ENABLE=y
+CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y
+CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS=200
+# Non-dummy stream mode: 0 = polled (HiBean writes READ); set non-zero to also
+# push status lines. Dummy mode always pushes at CUBEAN_BLE_DUMMY_INTERVAL_MS.
+CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS=0
+
+# Serial console for monitoring: UART0 is the primary console (physical serial
+# pins) with the USB-Serial/JTAG mirror, so logs are visible over either the
+# UART or /dev/ttyACM0 for `make monitor`. Dummy mode never touches GPIO19/20,
+# so the USB console is free on those pins.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
 

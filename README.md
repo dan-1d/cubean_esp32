@@ -162,18 +162,21 @@ link. With `CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` the firmware starts the
 NUS/TC4-HiBean bridge on a synthetic bean-temperature profile
 (`Transport::Mock`) instead of the Cubean UART, so the roaster peripheral and
 GPIO19/20 (shared with the ESP32-S3 USB-Serial/JTAG console) are never touched.
-The device advertises and streams dummy status lines regardless of the UART
+The device advertises and serves dummy status lines regardless of the UART
 bring-up.
 
-Enable it in `make menuconfig`:
+This is the **default configuration** (`sdkconfig.defaults` enables
+`CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED`, `CONFIG_CUBEAN_BLE_ENABLE` and
+`CONFIG_CUBEAN_BLE_DUMMY_SOURCE`, with the serial console enabled). Toggle it in
+`make menuconfig`:
 
 - *Cubean BLE stream (HiBean)* → **Feed dummy roaster data over BLE (no UART,
-  BLE bring-up)** and, for host logging, Component config → *ESP System
-  Settings* → **Channel for console output** → *USB Serial/JTAG Controller*
-  (this frees UART0 and routes logs to `/dev/ttyACM0`).
+  BLE bring-up)**.
+- Component config → *ESP System Settings* → console channels. The defaults use
+  UART0 as the primary console plus the USB-Serial/JTAG mirror, so logs are
+  visible over either the UART pins or `/dev/ttyACM0` for `make monitor`.
 
-For a fresh configuration you can apply `sdkconfig.ble-demo.defaults`
-(e.g. concatenate it onto `sdkconfig.defaults`) instead of using menuconfig.
+`sdkconfig.ble-demo.defaults` mirrors these defaults for a fresh configuration.
 Build, flash and monitor as usual:
 
 ```sh
@@ -181,7 +184,7 @@ make build
 make flash-monitor
 ```
 
-Expected output on the USB console, then the device should appear in a BLE
+Expected output on the serial console, then the device should appear in a BLE
 scanner as `CUBEAN_ESP32` (or the configured `CONFIG_CUBEAN_BLE_DEVICE_NAME`):
 
 ```
@@ -193,10 +196,11 @@ I (xxx) cubean_hibean: HiBean subscribed
 ```
 
 Connect HiBean/Artisan in TC4 mode: the status lines (`0,<bean>,<env>,<heat>,<fan>`)
-carry the synthetic 80..260 °C profile, pushed every
-`CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS`. Commands from the client are accepted and
-logged (`cubean_mock: TX (mock) ...`) but never transmitted. The readings are a
-fixed profile, not measurements.
+carry the synthetic profile and are pushed every
+`CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS` while a client is subscribed (and returned
+for each `READ`). Commands from the client are accepted and logged
+(`cubean_mock: TX (mock) ...`) but never transmitted. The readings are a fixed
+profile, not measurements.
 
 
 ## Firmware Build System

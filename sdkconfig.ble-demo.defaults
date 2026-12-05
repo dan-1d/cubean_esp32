@@ -1,25 +1,22 @@
-# BLE bring-up defaults: dummy roaster data over BLE, no UART, USB console.
+# BLE bring-up defaults: dummy roaster data over BLE, no UART, serial console.
 #
-# This is a reference snippet for CONFIG_CUBEAN_BLE_DUMMY_SOURCE. It is not
-# wired into the Makefile; apply it one of two ways:
-#
-#   * fresh configuration:  append to sdkconfig.defaults (or pass it via
-#     -DSDKCONFIG_DEFAULTS) and regenerate sdkconfig, or
-#   * existing sdkconfig:   set the same options in `make menuconfig`
-#     (Component config -> ESP System Settings -> Channel for console output
-#     -> USB Serial/JTAG Controller; Cubean BLE stream (HiBean) -> Feed dummy
-#     roaster data over BLE).
+# These are now the project defaults in sdkconfig.defaults, so this file is
+# only a reference snippet (e.g. to pass via -DSDKCONFIG_DEFAULTS or to compare
+# against `make menuconfig`). For an existing sdkconfig set the same options in
+# `make menuconfig`:
+#   - Cubean BLE stream (HiBean) -> Feed dummy roaster data over BLE
+#   - Component config -> ESP System Settings -> Channel for console output
 #
 # With these settings the roaster UART (and therefore GPIO19/20, shared with
-# the ESP32-S3 USB-Serial/JTAG console) is never touched, logs stream to the
-# host over USB (/dev/ttyACM0), and the BLE/HiBean bridge runs on a synthetic
-# bean-temperature profile so a scanner / HiBean / Artisan can discover it.
+# the ESP32-S3 USB-Serial/JTAG console) is never touched, the BLE/HiBean bridge
+# runs on a synthetic bean-temperature profile so a scanner / HiBean / Artisan
+# can discover it, and logs are available on the serial console(s).
 
 CONFIG_CUBEAN_BLE_ENABLE=y
 CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y
 CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS=200
-CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS=200
 
-# USB-Serial/JTAG as the primary console: app logs go to /dev/ttyACM0.
-CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
-CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# Serial console for monitoring: UART0 primary (physical serial pins) plus the
+# USB-Serial/JTAG mirror so `make monitor` works over UART or /dev/ttyACM0.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
