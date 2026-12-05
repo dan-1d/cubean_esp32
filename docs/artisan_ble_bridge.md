@@ -1,0 +1,122 @@
+# Artisan BLE bridge (`utilities/artisan_ble_bridge/`)
+
+`artisan_ble_bridge.py` exposes the Cubean ESP32's TC4/HiBean stream, delivered
+over BLE **Nordic UART Service (NUS)**, as a **serial port** that
+[Artisan Scope](https://artisan-scope.org/) can open in TC4 mode.
+
+```
+   Cubean ESP32                         host (this utility)              Artisan Scope
+ ┌────────────────┐   BLE NUS      ┌──────────────────────────┐        ┌───────────────┐
+ │ TC4/HiBean     │  TX (notify)   │  bleak client            │  PTY / │  TC4 device   │
+ │ bridge         │ ─────────────► │  (NUS chunk reassembly)  │  COM   │  (serial)     │
+ │ (tc4_hibean)   │  RX (write)    │  line buffering          │ ◄────► │               │
+ └────────────────┘ ◄───────────── └──────────────────────────┘        └───────────────┘
+```
+
+## Why it is only a transport bridge
+
+The firmware already speaks the Artisan TC4 ASCII dialect
+(`components/cubean_tc4_hibean/src/tc4_hibean_protocol.cpp`):
+
+| Direction | Payload |
+|---|---|
+| Status (reply to `READ`) | `0,<BT>,<ET>,<heat>,<fan>\r\n` |
+| Channels (reply to `CHAN`) | `# Active channels set to 2100\r\n` |
+| Commands (Artisan → ESP32) | `READ`, `CHAN`, `UNITS;<C\|F>`, `OT1;<n>`, `OT2;<n>`, `DRUM;<n>`, `FILTER;<n>`, `COOL;<n>`, `OFF`, `ESTOP`, `PID;…`, `PID:…` |
+
+Those are the same strings described in the reference
+`TC4-shield/.../aArtisan/commands.txt`. The ESP32 chunks notifications to
+`MTU - 3` bytes and splits inbound writes on `\r`/`\n`, so the utility:
+
+* forwards **BLE NUS TX notification bytes** straight to the serial port, and
+* buffers **Artisan serial bytes** into CR/LF-terminated lines, then writes each
+  line (with `\n`) to **NUS RX** using Write Without Response.
+
+## Endpoints
+
+| Platform | Endpoint | What Artisan opens |
+|---|---|---|
+| Linux / macOS | PTY created by the utility (`pty.openpty`) | the printed `/dev/pts/N`, or the stable symlink `/tmp/artisan_tc4` |
+| Windows | one end of a **virtual COM port pair** | the other end of the pair (e.g. `COM11`) |
+| Any | `--serial PORT` (real device or explicit pair end) | the paired port / configured device |
+
+### Windows: virtual COM port pair
+
+A COM port is a kernel device; user-mode Python cannot create one. Windows
+ships no virtual null-modem, so a driver is required. The recommended free,
+open-source option is **com0com** (a *null-modem emulator*):
+
+```bat
+:: one-time setup: create a pair COM10 <-> COM11
+setupc.exe install PortName=COM10 PortName=COM11
+```
+
+Then run the bridge with no arguments. It detects exactly one com0com pair,
+opens the lower-numbered end, and prints the port Artisan should use. If more
+than one pair exists, choose explicitly:
+
+```bat
+py artisan_ble_bridge.py --serial COM10
+```
+
+Alternatives to com0com: Eterlogic VSPE, HW Virtual Serial Port. All provide the
+same thing — a pair of connected virtual COM ports.
+
+## Automatic behaviour
+
+| Concern | Default |
+|---|---|
+| Device selection | scan for `CUBEAN_ESP32` **or** any device advertising `6e400001-…` |
+| Multiple matches | strongest RSSI |
+| Serial endpoint | PTY + stable symlink (POSIX); single com0com pair (Windows) |
+| Baud | 115200 (irrelevant for PTYs / virtual pairs) |
+| ESP32 reboot / out of range | reconnect every `--retry` seconds; the serial port stays open |
+| Artisan not reading | stale BLE chunks are dropped (Artisan polls with `READ`) |
+
+## Usage examples
+
+```sh
+# common case: discover, connect, create/announce the serial port
+python3 artisan_ble_bridge.py
+
+# Linux/macOS output:
+#   Artisan serial port: /tmp/artisan_tc4
+
+# list devices, then target one by address
+python3 artisan_ble_bridge.py --list
+python3 artisan_ble_bridge.py F4:12:FA:11:22:33
+
+# explicit serial endpoint (Windows com0com end, or a real /dev/tty*)
+python3 artisan_ble_bridge.py --serial COM10
+
+# validate the serial/Artisan side with no ESP32 or roaster present
+python3 artisan_ble_bridge.py --dummy
+
+# verbose logging to a file
+python3 artisan_ble_bridge.py -v --log bridge.log
+```
+
+`--dummy` answers `CHAN` with `# Active channels set to 2100` and each `READ`
+with `0,25.0,25.0,0,0`, so you can confirm Artisan receives data before
+connecting hardware.
+
+## Requirements
+
+`utilities/artisan_ble_bridge/requirements.txt`:
+
+```
+bleak>=0.22
+pyserial>=3.5
+```
+
+## Troubleshooting
+
+* **`bleak is required`** — `pip install -r requirements.txt`.
+* **No matching BLE device** — use `--list`; pass the advertised name or address.
+  On Linux, ensure the user can access Bluetooth (`bluetooth` group / `rfkill`).
+* **Windows: no virtual COM port pair found** — install com0com and create a
+  pair, or pass `--serial COMx`.
+* **Artisan does not list `/dev/pts/N`** — point Artisan at the printed symlink
+  (`/tmp/artisan_tc4`); some builds only enumerate `/dev/tty*` ports.
+* **Data looks stale in Artisan** — Artisan must poll with `READ`; the ESP32 is
+  configured for polled mode by default (`CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS=0`).

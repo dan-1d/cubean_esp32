@@ -316,3 +316,23 @@ I (174) cubean_uart: RX bean_temp=7.9 C temperature_raw=3796 frame=FE EF 0E D4 0
 `--csv PATH` records the values the controller receives (one row per **roaster -> controller** status frame) to a CSV with columns `elapsed_s, wall_time, tick, temp_c, temp_raw, heat, fan, mode, state`. It is independent of `--log`/`--quiet` and flushes every row, so the file is readable while the simulator runs. `make sim-qemu` writes it to `build-qemu/cubean_sim.csv`.
 
 Frame layout (authoritative: `SkywalkerRoasterLab/Cubean/src/main.cpp`): `FE EF`, temperature MSB/LSB at `[2]/[3]` (status) or filter/`0x00` (control), heat at `[4]`, fan at `[5]`, mode at `[6]`, family/state at `[7]`, `AA 55` at `[8..9]`, `sum([0..9]) & 0xFF` at `[10]`. The default sweep is in degrees C (8, 10, 12, ...) encoded to the raw code the firmware decodes; `--temp-unit raw` increments the raw 12-bit code itself.
+
+### Artisan BLE bridge
+
+`utilities/artisan_ble_bridge/artisan_ble_bridge.py` exposes the device's
+TC4/HiBean stream (the same NUS/ASCII dialect Artisan uses) as a serial port, so
+**Artisan Scope in TC4 mode** can connect to the ESP32 over Bluetooth LE. On
+Linux/macOS it creates a PTY and prints the path (plus a stable
+`/tmp/artisan_tc4` symlink); on Windows it uses one end of a virtual COM port
+pair (e.g. com0com) and tells you which port to select in Artisan. With no
+arguments it auto-discovers `CUBEAN_ESP32`, bridges, and reconnects on its own.
+
+```sh
+python3 -m pip install -r utilities/artisan_ble_bridge/requirements.txt
+python3 utilities/artisan_ble_bridge/artisan_ble_bridge.py            # common case
+python3 utilities/artisan_ble_bridge/artisan_ble_bridge.py --dummy    # no hardware
+```
+
+See `docs/artisan_ble_bridge.md` and
+`utilities/artisan_ble_bridge/README.md` for setup and options.
+
