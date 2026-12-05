@@ -384,6 +384,15 @@ one bridge, and attaches both the BLE and the USB-Serial transports to it, so a
 USB host (Artisan) and a BLE host (HiBean) share the same data and command state.
 The USB-Serial link is strictly polled — sample data is sent only in reply to
 Artisan's `READ`; only the BLE transport also streams unsolicited status lines.
+
+> **Temperature units with multiple hosts.** TC4 `UNITS;<C|F>` commands to set
+> the temperature scale take effect, but the unit is a single bridge-wide
+> setting rather than a per-connection one. If multiple devices are receiving
+> the data (for example HiBean over BLE and Artisan over USB-Serial) and they
+> request different units, the last `UNITS` command wins and the other host may
+> receive erroneous (wrong-scale) temperature data. Configure the same unit on
+> every connected host, or connect only one host at a time.
+
 The default build keeps the BLE dummy source on, so both hosts see the synthetic
 profile until the roaster is attached (disable `CONFIG_CUBEAN_BLE_DUMMY_SOURCE`).
 Because the USB-Serial/JTAG port carries TC4, it cannot also be the log console;
