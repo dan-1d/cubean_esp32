@@ -2,23 +2,20 @@
  * TC4/HiBean ASCII protocol codec.
  *
  * HiBean (and Artisan in TC4 mode) talk to the roaster over a Nordic UART
- * Service using a small line-oriented ASCII dialect. The reference firmware
- * (SkywalkerRoasterLab/Cubean/src/main.cpp, handleREAD()/handleCHAN() and
- * parseAndExecuteCommands()) is the authoritative source for the exact strings.
+ * Service using a small line-oriented ASCII dialect. The field order follows the
+ * TC4 channel convention that both hosts apply to the READ reply:
  *
- * It converts between the engineering-unit structs of
- * cubean_metric_handler and the TC4/HiBean wire format:
- *
- *   status   : "0,<bean>,0,<burner>,<fan>\r\n"   (ET field is 0: no ET sensor)
- *   channels : "# Active channels set to <mask>\r\n"
+ *   status   : "0,<ET>,<BT>,<heat>,<fan>\r\n"   (ET is -1.0: no ET probe)
+ *   channels : "# Active channels set to 2100\r\n"  (channel 1 = ET, 2 = BT)
  *   commands : READ, CHAN, OT1;<h>, OT2;<f>, DRUM;<x>, FILTER;<x>, FILT;<w>,
  *              COOL;<x>, OFF, ESTOP, UNITS;<C|F>, PID:... and PID;<...>
  *
- * The 5-field status line matches the HiBean v1.63 reference handleREAD(); some
- * variants (e.g. SkyCommand.ino) append a 6th trailing field and use a different
- * channel mask ("# Active channels set to 0200"). Drum and cooling are not
- * carried on the status line in either reference - the HiBean firmware reports
- * them over a separate JSON/WebSocket status API.
+ * The temperature is the third comma field (TC4 channel 2 = BT); the second
+ * field is ET (channel 1). Putting BT in the second field makes HiBean show the
+ * bean temperature as ET and 0 as BT. Artisan parses the same positions
+ * (res[1] = ET, res[2] = BT) with its default ET Channel = 1 / BT Channel = 2.
+ * Drum and cooling are not carried on the status line; HiBean reports them over
+ * a separate JSON/WebSocket status API.
  */
 #pragma once
 
@@ -39,18 +36,21 @@ enum class TemperatureUnit
 };
 
 /*
- * Render one TC4/HiBean status line: "0,<BT>,0,<heat>,<fan>\r\n". `metrics`
- * supplies the decoded bean temperature (BT, second field, which HiBean reads);
- * `commanded` supplies the heat/fan echo. The ET field (third) is 0 because this
- * roaster has no ET sensor. BT uses one decimal place and follows the selected
- * unit (handleREAD()). Artisan's ARDUINOTC4 meter reads BT from the third field,
- * so it needs swapETBT=true to pick BT from the second field (see the USB docs).
+ * Render one TC4/HiBean status line: "0,<ET>,<BT>,<heat>,<fan>\r\n". `metrics`
+ * supplies the decoded bean temperature (BT, the third comma field - TC4
+ * channel 2); `commanded` supplies the heat/fan echo. The ET field (second,
+ * channel 1) is always -1.0 because this roaster has no ET probe and the
+ * sentinel is not unit-converted. BT uses one decimal place and follows the
+ * selected unit. HiBean and Artisan (ARDUINOTC4 with its default ET Channel 1 /
+ * BT Channel 2) both read this layout unchanged.
  */
 std::string format_status(const RoasterMetrics &metrics, const RoasterCommand &commanded,
                           TemperatureUnit unit = TemperatureUnit::Celsius);
 
 // TC4 channel handshake: "# Active channels set to <mask>\r\n". `mask` defaults
-// to "2100"; the bridge echoes the mask requested by an inbound CHAN command.
+// to "2100" (channel 1 = ET, channel 2 = BT). The bridge always replies with
+// this fixed mask: the READ field layout is fixed, so echoing an arbitrary
+// requested mask only risks confusing the host's channel mapping.
 std::string format_channels(std::string_view mask = "2100");
 
 // Reply to FILT;<w> (the reference's temperature-filter weights). The weight is

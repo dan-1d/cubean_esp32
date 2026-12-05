@@ -54,18 +54,21 @@ Identical to the BLE path (both use `components/cubean_tc4_hibean`):
 
 | Direction | Data |
 |---|---|
-| Status (reply to `READ`) | `0,<BT>,0,<heat>,<fan>\r\n` (ET field is always 0: no ET sensor) |
-| Channels (reply to `CHAN`) | `# Active channels set to <mask>\r\n` (echoes the requested CHAN mask, default `2100`) |
+| Status (reply to `READ`) | `0,<ET>,<BT>,<heat>,<fan>\r\n` (ET is always `-1.0`: no ET probe) |
+| Channels (reply to `CHAN`) | `# Active channels set to 2100\r\n` (fixed mask; channel 1 = ET, channel 2 = BT) |
 | Commands (host → ESP32) | `READ`, `CHAN`, `UNITS;<C\|F>`, `OT1;<n>`, `OT2;<n>`, `DRUM;<n>`, `FILTER;<n>`, `FILT;<w>`, `COOL;<n>`, `OFF`, `ESTOP`, `PID;…`, `PID:…` |
 
-This is the HiBean order: the second comma field is **BT** and the third is **ET**
-(always `0`, no ET sensor). HiBean reads BT from the second field directly.
+This is the TC4 channel order both hosts apply: comma field 1 (TC4 channel 1) is
+**ET**, field 2 (channel 2) is **BT**, followed by heat and fan. Artisan's
+`ARDUINOTC4` meter sends `CHAN;1200` and then reads `res[1]` as ET and `res[2]`
+as BT, which is exactly this layout with its defaults **ET Channel = 1** and
+**BT Channel = 2** — no `swapETBT` and no other Artisan change is needed.
 
-Artisan's `ARDUINOTC4` meter reads BT from the third field and ET from the second
-(the opposite), so to use this line in Artisan enable **`swapETBT=true`** and
-select a non-"None" ET channel as well as a BT channel (the defaults ET=1, BT=2
-are fine). With `swapETBT=true`, Artisan takes BT from the second field (bean
-temperature) and ET from the third (`0`).
+This roaster has a single (bean) probe, so the ET slot carries the `-1.0`
+"probe invalid" sentinel used by community HiBean firmware; it is not
+unit-converted when `UNITS;F` is selected. `CHAN` always answers `2100`, because
+the READ field layout never changes (echoing an arbitrary requested mask only
+risks confusing the host's channel mapping).
 
 The USB-Serial link is **strictly polled**: the ESP32 writes a status line only
 in direct reply to `READ` (and the channel handshake in reply to `CHAN`). It
@@ -137,7 +140,7 @@ as `sdkconfig.ble-demo.defaults` is used). It is not merged into an existing
    - Linux: `ls /dev/ttyACM*`; add your user to the `dialout` group if needed.
    - Windows: check Device Manager → Ports (COM & LPT).
 2. Artisan → **Config → Port** → select that port; **Meter** → `TC4`.
-3. Artisan writes `CHAN` / `READ` and reads `0,BT,0,heat,fan` back; `OT1;…` etc.
+3. Artisan writes `CHAN` / `READ` and reads `0,-1.0,<BT>,<heat>,<fan>` back; `OT1;…` etc.
    reach the roaster in full-control mode.
 
 The USB CDC baud rate is irrelevant (the host and ESP32-S3 negotiate the USB

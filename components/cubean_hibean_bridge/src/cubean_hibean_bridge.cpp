@@ -253,8 +253,10 @@ void HibeanBridge::handle_line(std::string_view line)
 
     case Tc4CommandType::Channel:
     {
-        // Echo the channel mask the host asked for (e.g. CHAN;1200 -> 1200).
-        broadcast(format_channels(parsed->param_text));
+        // Always answer the canonical mask (channel 1 = ET, channel 2 = BT).
+        // The READ field layout is fixed, so echoing an arbitrary requested mask
+        // (e.g. CHAN;1200) can only confuse the host's channel mapping.
+        broadcast(format_channels());
         return;
     }
 

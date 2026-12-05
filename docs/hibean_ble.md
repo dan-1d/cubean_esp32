@@ -16,7 +16,7 @@ implements that path with three components layered on top of the existing
                                                                      │
                                      cubean_tc4_hibean::format_status│
                                                                      ▼
- HiBean ◄── NUS TX notify ◄── cubean_ble_stream::notify("0,BT,0,heat,fan\r\n")
+ HiBean ◄── NUS TX notify ◄── cubean_ble_stream::notify("0,ET,BT,heat,fan\r\n")
    │
    └──► NUS RX write ──► cubean_tc4_hibean::parse_command ──► RoasterCommand
                                                             └──► uart.send()
@@ -47,16 +47,33 @@ firmware's `MyCallbacks` + `processBleQueueBurst()`.
 
 | Direction | Data |
 |---|---|
-| Status (reply to `READ`) | `0,<BT>,0,<heat>,<fan>\r\n` (ET field is always 0: no ET sensor) |
-| Channels (reply to `CHAN`) | `# Active channels set to <mask>\r\n` (echoes the requested CHAN mask, default `2100`) |
+| Status (reply to `READ`) | `0,<ET>,<BT>,<heat>,<fan>\r\n` (ET is always `-1.0`: no ET probe) |
+| Channels (reply to `CHAN`) | `# Active channels set to 2100\r\n` (fixed mask; channel 1 = ET, channel 2 = BT) |
+
+The field order is the TC4 channel convention both hosts apply: comma field 1
+(TC4 channel 1) is **ET**, field 2 (channel 2) is **BT**, then heat and fan.
+Putting BT in the second field makes HiBean display the bean temperature as ET
+and `0` as BT. This roaster has a single (bean) probe, so ET carries the `-1.0`
+"probe invalid" sentinel used by community HiBean firmware; it is not
+unit-converted when `UNITS;F` is selected. `CHAN` always answers `2100` because
+the READ layout never changes.
+
+If you add the device through HiBean's **Custom TC4** setup instead of the
+`Cubean Comm Mod` entry, map the profile fields explicitly: `bean_temperature`
+→ index `2`, `environment_temperature` → index `1` (zero-based comma fields).
+That mapping is a user setting; a profile with `bean_temperature` on index 1
+reproduces the swapped BT/ET symptom without any firmware fault.
 
 Commands (case-insensitive): `READ`, `CHAN`, `UNITS;<C|F>`, `OT1;<0-100>`
 (heat), `OT2;<0-100>` (fan), `DRUM;<0|1>`, `FILTER;<1-5>`, `COOL;<0-100>`,
 `OFF`, `ESTOP`, and the Artisan PID forms `PID;ON`, `PID;OFF`, `PID;SV;<n>`,
 `PID;KP;<n>`, `PID;KI;<n>`, `PID;KD;<n>`, `PID:<heat>;<fan>;<setpoint>`.
 
-The conversion mirrors `handleREAD()`, `handleCHAN()` and
-`parseAndExecuteCommands()` in `SkywalkerRoasterLab/Cubean/src/main.cpp`.
+The conversion follows the TC4 channel convention (channel 1 = ET, channel 2 =
+BT; commands as in the `TC4-shield/.../aArtisan/commands.txt` grammar). Note that
+the community Cubean/Skywalker firmware duplicated the bean temperature into both
+the ET and BT fields, which hid any ordering bug; this firmware sends the
+explicit `-1.0` ET sentinel instead.
 
 PID commands are acted on by the `cubean_pid` component (attached to the bridge
 by the application): `PID;ON` enables automatic heater control, `PID;OFF`

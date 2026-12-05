@@ -1,13 +1,16 @@
 /*
  * TC4/HiBean ASCII protocol codec implementation.
  *
- * Strings and command grammar follow the reference firmware:
- *   - handleREAD()  -> "0,<BT>,0,<heat>,<fan>\r\n"  (ET field is 0: no ET sensor)
- *   - handleCHAN()  -> "# Active channels set to <mask>\r\n"
+ * Strings and command grammar follow the TC4 channel convention used by both
+ * HiBean and Artisan's ARDUINOTC4 meter:
+ *   - handleREAD()  -> "0,<ET>,<BT>,<heat>,<fan>\r\n"  (comma field 1 = ET,
+ *                      field 2 = BT; this roaster has no ET probe, so ET is the
+ *                      -1.0 "probe invalid" sentinel)
+ *   - handleCHAN()  -> "# Active channels set to 2100\r\n"
  *   - parseAndExecuteCommands() -> OT1/OT2/DRUM/FILTER/FILT/COOL/OFF/ESTOP/PID/UNITS
  *
- * Drum and cooling are command-only on the wire; the reference HiBean firmware
- * reports them over a separate JSON/WebSocket API, not on the READ status line.
+ * Drum and cooling are command-only on the wire; HiBean reports them over a
+ * separate JSON/WebSocket API, not on the READ status line.
  */
 #include "tc4_hibean_protocol.hpp"
 
@@ -130,13 +133,15 @@ std::string format_status(const RoasterMetrics &metrics, const RoasterCommand &c
         temperature = temperature * 1.8f + 32.0f;
     }
 
-    // "0,<BT>,0,<heat>,<fan>\r\n" with one decimal place (reference handleREAD).
-    // HiBean reads BT from the second field; ET (third) is 0 (no ET sensor).
+    // "0,<ET>,<BT>,<heat>,<fan>\r\n" with one decimal place. TC4 channel 1 is ET
+    // (second comma field) and channel 2 is BT (third); both HiBean's TC4-compatible
+    // device entries and Artisan's ARDUINOTC4 meter read that layout. This roaster
+    // has a single (bean) probe, so the ET slot carries the -1.0 "probe invalid"
+    // sentinel (cyrusct82/OpenSki convention) and is not unit-converted.
     char buffer[96];
-    const int written =
-        std::snprintf(buffer, sizeof(buffer), "0,%.1f,0,%u,%u\r\n", static_cast<double>(temperature),
-                      static_cast<unsigned>(commanded.heat_percentage),
-                      static_cast<unsigned>(commanded.fan_speed_percentage));
+    const int written = std::snprintf(buffer, sizeof(buffer), "0,-1.0,%.1f,%u,%u\r\n", static_cast<double>(temperature),
+                                      static_cast<unsigned>(commanded.heat_percentage),
+                                      static_cast<unsigned>(commanded.fan_speed_percentage));
     if (written <= 0)
     {
         return std::string();
@@ -197,7 +202,7 @@ std::optional<Tc4Command> parse_command(std::string_view line)
     if (name == "CHAN")
     {
         command.type = Tc4CommandType::Channel;
-        command.param_text = param; // requested channel mask, e.g. "1200"
+        command.param_text = param; // requested channel mask, e.g. "1200" (not echoed)
         return command;
     }
     if (name == "UNITS")

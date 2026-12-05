@@ -108,10 +108,10 @@ Controller — is decoded by `ControllerToRoasterFrame::deserialize()` as:
 `[6]` the drum/mode byte (`0x02` running, `0x00` stopped).
 
 In monitor mode CuLink currently mirrors the panel's `[4]`/`[5]` heat and fan
-into the TC4/HiBean status line (`0,BT,0,heat,fan`) so a connected host sees the
-panel's real settings. The drum, cooling-state and filter bytes are decoded but
-only logged at debug level, because the TC4 `READ` line has no fields for them
-(the reference firmware reports them over a separate JSON/WebSocket API).
+into the TC4/HiBean status line (`0,-1.0,BT,heat,fan`) so a connected host sees
+the panel's real settings. The drum, cooling-state and filter bytes are decoded
+but only logged at debug level, because the TC4 `READ` line has no fields for
+them (the reference firmware reports them over a separate JSON/WebSocket API).
 
 The reference firmware (`SkywalkerRoasterLab/Cubean/src/main.cpp`) also uses the
 panel's `[7]` high nibble (`panelState`) to choose which temperature curve
@@ -250,8 +250,9 @@ I (xxx) cubean_ble: central connected
 I (xxx) cubean_hibean: HiBean subscribed
 ```
 
-Connect HiBean/Artisan in TC4 mode: the status lines (`0,<bean>,<env>,<heat>,<fan>`)
-carry the synthetic profile and are pushed every
+Connect HiBean/Artisan in TC4 mode: the status lines
+(`0,<ET>,<BT>,<heat>,<fan>`, i.e. TC4 channel 1 = ET, channel 2 = BT) carry the
+synthetic profile and are pushed every
 `CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS` while a client is subscribed (and returned
 for each `READ`). Commands from the client are accepted and logged
 (`cubean_mock: TX (mock) ...`) but never transmitted. The readings are a fixed

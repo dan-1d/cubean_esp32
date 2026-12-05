@@ -2,9 +2,9 @@
  * Host unit tests for the TC4/HiBean ASCII codec.
  *
  * Built and run by `make test-tc4` (host g++, no ESP-IDF, no FreeRTOS). These
- * lock in the behaviour Artisan relies on for the serial/BLE handshake and the
- * temperature-scale command, mirroring handleCHAN()/handleREAD()/UNITS in the
- * reference firmware (SkywalkerRoasterLab/Cubean/src/main.cpp).
+ * lock in the TC4 behaviour HiBean and Artisan rely on for the serial/BLE
+ * handshake, the READ field order (0,ET,BT,heat,fan) and the UNITS scale
+ * command, mirroring the ARDUINOTC4 / community HiBean firmware convention.
  *
  * No test framework is used (the repository has none); failures print and the
  * process exits 1.
@@ -54,17 +54,19 @@ void test_channel_handshake()
     CHECK(chan.has_value());
     CHECK(chan->type == cubean::Tc4CommandType::Channel);
 
-    // CHAN;<mask> is echoed back so the host sees the mask it requested.
+    // CHAN;<mask> is parsed, but the reply is pinned to the canonical 2100 mask
+    // (channel 1 = ET, channel 2 = BT): the READ field layout never changes, so
+    // echoing the requested mask cannot make a different layout true.
     const auto chan_mask = cubean::parse_command("CHAN;1200");
     CHECK(chan_mask.has_value());
     CHECK(chan_mask->type == cubean::Tc4CommandType::Channel);
     CHECK_EQ(chan_mask->param_text, std::string("1200"));
-    CHECK_EQ(cubean::format_channels(chan_mask->param_text), std::string("# Active channels set to 1200\r\n"));
+    CHECK_EQ(cubean::format_channels(), std::string("# Active channels set to 2100\r\n"));
 }
 
 void test_temperature_scale()
 {
-    // UNITS;<C|F> selects the scale; the READ BT field (second) follows it (ET is 0).
+    // UNITS;<C|F> selects the scale; the READ BT field (third comma field) follows it.
     const auto units_f = cubean::parse_command("UNITS;F");
     CHECK(units_f.has_value());
     CHECK(units_f->type == cubean::Tc4CommandType::Units);
@@ -81,11 +83,18 @@ void test_temperature_scale()
     commanded.heat_percentage = 50;
     commanded.fan_speed_percentage = 30;
 
-    CHECK_EQ(cubean::format_status(metrics, commanded, cubean::TemperatureUnit::Celsius),
-             std::string("0,105.3,0,50,30\r\n"));
-    // 105.3 C -> 221.54 F, one decimal place.
+    // READ layout: 0,<ET>,<BT>,<heat>,<fan>. TC4 channel 1 (second comma field) is
+    // ET and channel 2 (third field) is BT - the positions HiBean's TC4 device
+    // entries and Artisan's ARDUINOTC4 meter parse. This roaster has no ET probe,
+    // so the ET slot carries the -1.0 sentinel and is never unit-converted.
+    const std::string status_c = cubean::format_status(metrics, commanded, cubean::TemperatureUnit::Celsius);
+    CHECK_EQ(status_c, std::string("0,-1.0,105.3,50,30\r\n"));
+    // The bean temperature must be the third comma field (guards against a
+    // reintroduced BT/ET swap, which makes HiBean show BT as ET and BT = 0).
+    CHECK(status_c.rfind("0,-1.0,105.3,", 0) == 0);
+    // 105.3 C -> 221.54 F, one decimal place, BT only (ET stays -1.0).
     CHECK_EQ(cubean::format_status(metrics, commanded, cubean::TemperatureUnit::Fahrenheit),
-             std::string("0,221.5,0,50,30\r\n"));
+             std::string("0,-1.0,221.5,50,30\r\n"));
 }
 
 void test_filter_and_units()
