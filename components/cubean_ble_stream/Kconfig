@@ -48,18 +48,16 @@ menu "Cubean BLE stream (HiBean)"
         default y
         help
             Runs the NUS/TC4-HiBean bridge on synthetic roaster status frames
-            instead of the Cubean UART. The UART peripheral and its GPIOs
-            (GPIO19/20 on the ESP32-S3, shared with the USB-Serial/JTAG
-            console) are never touched, so Bluetooth advertising is decoupled
-            from the roaster link. Use this to verify that a BLE scanner /
-            HiBean / Artisan can discover and read the device without the
-            roaster connected. Temperature readings are a fixed synthetic
-            profile, not measurements.
+            instead of the Cubean UART. The UART0 peripheral and its GPIOs
+            (GPIO43/44 on the ESP32-S3) are never touched, so Bluetooth
+            advertising is decoupled from the roaster link. Use this to verify
+            that a BLE scanner / HiBean / Artisan can discover and read the
+            device without the roaster connected. Temperature readings are a
+            fixed synthetic profile, not measurements.
 
             Enabled by default so a freshly configured build advertises and
             serves dummy TC4 data over BLE out of the box. Disable it to use
-            the real roaster UART on GPIO19/20 (which then conflicts with the
-            USB-Serial/JTAG console on those pins).
+            the real roaster UART on GPIO43/44.
 
     config CUBEAN_BLE_DUMMY_INTERVAL_MS
         int "Dummy roaster frame interval (ms)"

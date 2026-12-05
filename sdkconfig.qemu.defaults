@@ -18,6 +18,9 @@ CONFIG_CUBEAN_UART_ENABLE_DEMO=y
 CONFIG_CUBEAN_UART_TRANSPORT_SERIAL=y
 CONFIG_CUBEAN_UART_MODE_MONITOR=y
 CONFIG_CUBEAN_UART_PORT=1
+# Panel UART must differ from the roaster UART; UART1 is the simulator's chardev,
+# so the emulated panel tap stays on UART2.
+CONFIG_CUBEAN_UART_PANEL_PORT=2
 
 # QEMU does not emulate the Bluetooth controller/host. Keep Bluetooth off so the
 # sdkconfig.defaults BT settings do not leak into the emulated build; the
@@ -27,3 +30,8 @@ CONFIG_CUBEAN_UART_PORT=1
 # CONFIG_BT_ENABLED is not set
 # CONFIG_CUBEAN_BLE_ENABLE is not set
 # CONFIG_CUBEAN_BLE_DUMMY_SOURCE is not set
+
+# QEMU does not emulate the USB-Serial/JTAG peripheral either, and the emulated
+# run uses only the UART demo + simulator. Keep the direct USB TC4 transport off
+# so app_main does not try to install its driver under QEMU.
+# CONFIG_CUBEAN_USB_SERIAL_ENABLE is not set

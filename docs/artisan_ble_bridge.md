@@ -96,9 +96,12 @@ python3 artisan_ble_bridge.py --dummy
 python3 artisan_ble_bridge.py -v --log bridge.log
 ```
 
-`--dummy` answers `CHAN` with `# Active channels set to 2100` and each `READ`
-with `0,25.0,25.0,0,0`, so you can confirm Artisan receives data before
-connecting hardware.
+`--dummy` implements the Artisan TC4 handshake locally, so you can confirm
+Artisan receives data before connecting hardware:
+
+- `CHAN` → `# Active channels set to 2100`
+- `UNITS;<C|F>` → selects the reported temperature scale (the dummy starts in °C)
+- `READ` → `0,25.0,25.0,0,0` in °C, or `0,77.0,77.0,0,0` after `UNITS;F`
 
 ## Requirements
 

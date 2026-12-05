@@ -4,7 +4,7 @@
  * Emits a ramping bean-temperature profile as valid 11-byte Cubean status
  * frames, decoded by cubean_metric_handler exactly like live UART data. No UART
  * driver and no GPIOs are used, so it is safe to run alongside the USB-Serial/
- * JTAG console (which owns GPIO19/20 on the ESP32-S3).
+ * JTAG console (GPIO19/20) and does not touch the roaster UART (UART0 GPIO43/44).
  */
 #include "mock_uart_transport.hpp"
 

@@ -1,0 +1,153 @@
+# Direct USB-Serial TC4 (Artisan over the native USB port)
+
+This is the second way to drive the roaster from a host: alongside HiBean over
+BLE, **Artisan Scope can open the ESP32-S3's USB port directly** and exchange the
+TC4 ASCII dialect over USB-Serial/JTAG. No `artisan_ble_bridge.py`, no virtual
+COM pair — just a USB cable. It is enabled by default
+(`CONFIG_CUBEAN_USB_SERIAL_ENABLE=y`) and runs **at the same time** as BLE: one
+roaster link and one bridge feed both transports, so a USB host (Artisan) and a
+BLE host (HiBean) share the same data and command state.
+
+```
+ Artisan Scope (TC4, serial /dev/ttyACM0)                 Roaster HW Control
+        │                                                        ▲
+        │ USB-Serial/JTAG (GPIO19/20, native USB)                │ UART0, 8N1 9600
+        ▼                                                        │ GPIO43 TX / GPIO44 RX
+ ┌──────────────────────────────── cubean_esp32 ───────────────────────────────┐
+ │ cubean_usb_serial_stream   cubean_hibean_bridge   cubean_uart_interface        │
+ │  TC4 bytes  ◄────────────► (parse/format TC4) ◄────────► Cubean 11-byte frames │
+ └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+## Why the USB port is not a UART
+
+The ESP32-S3's **USB-Serial/JTAG** peripheral is a hardware USB device controller
+on the D+/D- pins (GPIO19/20). The host sees a CDC-ACM serial port
+(`/dev/ttyACM0` on Linux/macOS, a `COMx` on Windows). The component drives it
+with the ESP-IDF `usb_serial_jtag` driver (`esp_driver_usb_serial_jtag`), **not**
+a `uart_*` controller.
+
+That is why the roaster link moved: it used to hijack the native-USB D+/D- pins
+(GPIO19/20) as a plain UART. Now:
+
+| Link | Peripheral | Pins |
+|---|---|---|
+| Roaster HW Control | **UART0** | GPIO43 (TX) / GPIO44 (RX) |
+| Host computer (Artisan) | **USB-Serial/JTAG** | GPIO19/20 (USB D+/D-) |
+
+Freeing 19/20 to be a real USB device is what makes this direct connection
+possible.
+
+## Roaster link pin map
+
+| Mode | Roaster RX | Roaster TX | Panel RX |
+|---|---|---|---|
+| Full control | UART0 RX = GPIO44 | UART0 TX = GPIO43 | — |
+| Monitor only | UART0 RX = GPIO43 | unassigned | UART1 RX = GPIO44 |
+
+The roaster and panel Tx lines must be level-shifted to 3.3 V with the 1K/2K
+divider described in the top-level `README.md`.
+
+## TC4 ASCII on the wire
+
+Identical to the BLE path (both use `components/cubean_tc4_hibean`):
+
+| Direction | Data |
+|---|---|
+| Status (reply to `READ`) | `0,<BT>,<ET>,<heat>,<fan>\r\n` |
+| Channels (reply to `CHAN`) | `# Active channels set to 2100\r\n` |
+| Commands (host → ESP32) | `READ`, `CHAN`, `UNITS;<C\|F>`, `OT1;<n>`, `OT2;<n>`, `DRUM;<n>`, `FILTER;<n>`, `COOL;<n>`, `OFF`, `ESTOP`, `PID;…`, `PID:…` |
+
+The USB-Serial link is **strictly polled**: the ESP32 writes a status line only
+in direct reply to `READ` (and the channel handshake in reply to `CHAN`). It
+never pushes unsolicited sample data. The BLE transport, by contrast, may also
+stream status lines to HiBean between reads. This is enforced per transport via
+`ITc4Transport::wants_unsolicited_status()`: BLE opts in, USB-Serial does not.
+
+PID commands are applied by the attached `cubean_pid` controller exactly as for
+BLE (see `docs/pid_control.md`).
+
+## Console consequence (important)
+
+UART0 now carries the roaster's binary frames and the USB-Serial/JTAG port
+carries TC4 bytes, so **neither can also carry the ESP-IDF log console** on a
+build that uses both links. The `usb_serial_jtag` driver also cannot be installed
+while the USB-Serial/JTAG console is active.
+
+The direct-USB build therefore disables the console
+(`sdkconfig.usb-serial.defaults`):
+
+```
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+```
+
+For a build that needs logs, route them to a spare UART (for example UART2 on
+pins that are not used by the roaster) via *Component config → ESP System
+Settings → Channel for console output → Custom*, or temporarily keep the
+defaults for bring-up and accept that TC4 data and logs share the USB port.
+
+The ESP32-S3 ROM bootloader still prints its boot banner on UART0 (GPIO43) at
+115200 baud for a moment after reset; the roaster runs at 9600, so it sees that
+banner as line noise only.
+
+## Build and configure
+
+```sh
+make set-target                                  # esp32s3
+make menuconfig                                  # see below
+make build
+make flash-monitor                               # PORT=/dev/ttyACM0 by default
+```
+
+In `make menuconfig`:
+
+- *Cubean USB-Serial TC4 (direct to host)* → **Start the direct USB-Serial/JTAG
+  TC4 bridge in app_main** (`CONFIG_CUBEAN_USB_SERIAL_ENABLE`).
+- *Cubean UART interface* → *Operating mode* → full control or monitor only.
+- Component config → ESP System Settings → Channel for console output → **None**
+  (required; see the console note above). This also makes the
+  `CUBEAN_USB_SERIAL_ENABLE` option selectable, since it is only offered when the
+  USB-Serial/JTAG console is off.
+
+`sdkconfig.usb-serial.defaults` is a reference snippet with these values, meant
+to seed a fresh configuration (pass both files via `-D SDKCONFIG_DEFAULTS=...`,
+as `sdkconfig.ble-demo.defaults` is used). It is not merged into an existing
+`sdkconfig` automatically.
+
+## Artisan Scope setup
+
+1. Plug the ESP32-S3's native USB port into the host. It enumerates as
+   `/dev/ttyACM0` (Linux/macOS) or a `COMx` (Windows).
+   - Linux: `ls /dev/ttyACM*`; add your user to the `dialout` group if needed.
+   - Windows: check Device Manager → Ports (COM & LPT).
+2. Artisan → **Config → Port** → select that port; **Meter** → `TC4`.
+3. Artisan writes `CHAN` / `READ` and reads `0,BT,ET,heat,fan` back; `OT1;…` etc.
+   reach the roaster in full-control mode.
+
+The USB CDC baud rate is irrelevant (the host and ESP32-S3 negotiate the USB
+link); Artisan's "115200 8N1" setting is harmless.
+
+## Differences from the BLE path
+
+| | BLE (HiBean) | Direct USB (Artisan) |
+|---|---|---|
+| Host connection | Bluetooth LE (NUS) | USB cable |
+| Host tooling | `artisan_ble_bridge.py` | none |
+| ESP32 transport | `cubean_ble_stream` | `cubean_usb_serial_stream` |
+| TC4 codec / bridge | shared | shared |
+| Runs simultaneously | yes — one bridge, one roaster link | yes |
+| Log console | UART0 | UART0 (the USB-Serial/JTAG port carries TC4) |
+
+Both transports are attached to a single `HibeanBridge`, so commands from either
+host drive the same roaster and both see one consistent `commanded_` state. The
+default dummy-source build feeds both the same synthetic profile.
+
+## Validation
+
+- `make build` — the hardware tree compiles the `usb_serial_jtag` transport.
+- `make qemu-configure && cmake --build build-qemu` — QEMU does not emulate
+  USB-Serial/JTAG, so the option is left off and the driver is simply never
+  started; the firmware still links.
+- On hardware: open the port in Artisan TC4 mode and confirm status lines stream
+  back for each `READ`, and `OT1;50` updates the roaster.

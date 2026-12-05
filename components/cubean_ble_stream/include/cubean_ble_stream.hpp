@@ -14,6 +14,7 @@
 #include <memory>
 
 #include "cubean_ble_config.hpp"
+#include "tc4_transport.hpp"
 
 namespace cubean
 {
@@ -21,27 +22,23 @@ namespace cubean
 /*
  * Receives NUS traffic. Callbacks run in the component's dispatch/notify task,
  * so implementations may format strings but must not block for long.
+ *
+ * It is an ITc4TransportListener so the same bridge (cubean_hibean_bridge) can
+ * serve both this BLE transport and the direct USB-Serial transport; BLE merely
+ * adds the subscription-state callback.
  */
-class IBleEventListener
+class IBleEventListener : public ITc4TransportListener
 {
   public:
-    virtual ~IBleEventListener() = default;
-
-    // A central wrote `len` bytes to the NUS RX characteristic.
-    virtual void on_command(const std::uint8_t *data, std::size_t len) = 0;
-
     // A central (un)subscribed to NUS TX notifications.
-    virtual void on_subscribe(bool subscribed) = 0;
-
-    virtual void on_connect() = 0;
-    virtual void on_disconnect() = 0;
+    void on_subscribe(bool subscribed) override = 0;
 };
 
 /*
  * Abstract BLE stream. Construct the NimBLE-backed implementation with create().
  * When Bluetooth is disabled in Kconfig create() returns nullptr.
  */
-class BleStream
+class BleStream : public ITc4Transport
 {
   public:
     virtual ~BleStream() = default;
@@ -56,7 +53,7 @@ class BleStream
     virtual void stop() = 0;
 
     // True when a central is connected and subscribed to NUS TX notifications.
-    virtual bool ready() const = 0;
+    bool ready() const override = 0;
 
     // Negotiated ATT MTU (falls back to the configured preferred MTU).
     virtual std::uint16_t mtu() const = 0;
@@ -65,13 +62,25 @@ class BleStream
     // Safe to call from any task; returns false when the peer is not ready.
     virtual bool notify(const std::uint8_t *data, std::size_t len) = 0;
 
-    void set_listener(IBleEventListener *listener)
+    // ITc4Transport: BLE status lines are delivered as NUS notifications.
+    bool send(const std::uint8_t *data, std::size_t len) override
+    {
+        return notify(data, len);
+    }
+
+    // BLE is the streaming transport (HiBean consumes pushed status lines).
+    bool wants_unsolicited_status() const override
+    {
+        return true;
+    }
+
+    void set_listener(ITc4TransportListener *listener) override
     {
         listener_ = listener;
     }
 
   protected:
-    IBleEventListener *listener_ = nullptr;
+    ITc4TransportListener *listener_ = nullptr;
 };
 
 } // namespace cubean

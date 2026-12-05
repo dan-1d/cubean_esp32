@@ -59,8 +59,18 @@ READ_TIMEOUT_S = 0.2
 MAX_COMMAND_LINE = 512
 
 # Dummy-mode replies (mirror tc4_hibean_protocol.cpp).
-DUMMY_STATUS = b"0,25.0,25.0,0,0\r\n"
+DUMMY_TEMP_C = 25.0
 DUMMY_CHANNELS = b"# Active channels set to 2100\r\n"
+
+
+def dummy_status(corf: str) -> bytes:
+    """Render the TC4 status line for the selected temperature scale.
+
+    Mirrors handleREAD() in the reference firmware: BT == ET, one decimal
+    place, and Fahrenheit when ``UNITS;F`` was received.
+    """
+    temperature = DUMMY_TEMP_C * 1.8 + 32.0 if corf == "F" else DUMMY_TEMP_C
+    return f"0,{temperature:.1f},{temperature:.1f},0,0\r\n".encode("ascii")
 
 
 class BridgeError(Exception):
@@ -607,9 +617,15 @@ async def ble_bridge(args: argparse.Namespace, pump: SerialPump, logger: Logger)
 
 
 async def dummy_bridge(pump: SerialPump, logger: Logger) -> None:
-    """Answer Artisan locally so the serial side can be tested without hardware."""
-    logger.info("dummy mode: answering READ/CHAN locally")
+    """Answer Artisan locally so the serial side can be tested without hardware.
+
+    Implements the same TC4 handshake and temperature-scale behaviour as the
+    sketch / firmware: ``CHAN`` returns the channel handshake, ``UNITS;<C|F>``
+    selects the scale, and ``READ`` reports the dummy temperature in it.
+    """
+    logger.info("dummy mode: answering CHAN/UNITS/READ locally")
     buffer = bytearray()
+    corf = "C"
     while True:
         buffer.extend(await pump.queue.get())
         for line in split_lines(buffer):
@@ -617,11 +633,13 @@ async def dummy_bridge(pump: SerialPump, logger: Logger) -> None:
             if not command:
                 continue
             if command.startswith(b"READ"):
-                pump.endpoint.write(DUMMY_STATUS)
+                pump.endpoint.write(dummy_status(corf))
             elif command.startswith(b"CHAN"):
                 pump.endpoint.write(DUMMY_CHANNELS)
             elif command.startswith(b"UNITS"):
-                pass
+                parts = command.split(b";", 1)
+                if len(parts) == 2 and parts[1]:
+                    corf = "F" if parts[1][:1] == b"F" else "C"
             logger.debug(f"dummy <- {line!r}")
 
 

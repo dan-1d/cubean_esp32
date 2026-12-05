@@ -55,7 +55,7 @@ should use (e.g. `COM11`).
 ./artisan_ble_bridge.py --list              # list nearby BLE devices
 ./artisan_ble_bridge.py F4:12:FA:11:22:33   # pick a device by address or name
 ./artisan_ble_bridge.py --serial COM10      # explicit port
-./artisan_ble_bridge.py --dummy             # test the serial side without hardware
+./artisan_ble_bridge.py --dummy             # test the serial side without hardware (CHAN + UNITS;C/F + READ)
 ./artisan_ble_bridge.py -v --log bridge.log # verbose logging to a file
 ```
 

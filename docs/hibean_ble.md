@@ -12,7 +12,7 @@ implements that path with three components layered on top of the existing
 | `cubean_hibean_bridge` | Wires the UART, metric handler, codec and BLE stream together |
 
 ```
- UART1 RX ──► cubean_uart_interface ──► cubean_metric_handler ─► RoasterMetrics
+ UART0 RX (GPIO44) ──► cubean_uart_interface ──► cubean_metric_handler ─► RoasterMetrics
                                                                      │
                                      cubean_tc4_hibean::format_status│
                                                                      ▼
@@ -24,6 +24,12 @@ implements that path with three components layered on top of the existing
 
 `main/cubean_hibean_demo.cpp` performs the bring-up (guarded by
 `CONFIG_CUBEAN_BLE_ENABLE`).
+
+The same bridge and TC4 codec also drive a **direct USB** path to a host
+computer: `cubean_usb_serial_stream` implements the same `ITc4Transport`
+interface over the ESP32-S3 native USB-Serial/JTAG peripheral (`main/cubean_usb_tc4_demo.cpp`,
+`docs/usb_serial_artisan.md`). Only the transport differs; the TC4/HiBean ASCII
+handling is shared.
 
 ## BLE service (identical to the reference firmware)
 

@@ -5,25 +5,29 @@
  *   - cubean_uart_interface  : roaster RX/TX frames
  *   - cubean_metric_handler  : frame <-> engineering units
  *   - cubean_tc4_hibean      : engineering units <-> TC4/HiBean ASCII
- *   - cubean_ble_stream      : Nordic UART Service transport
+ *   - an ITc4Transport        : Nordic UART Service (cubean_ble_stream) or
+ *                               direct USB-Serial/JTAG (cubean_usb_serial_stream)
  *
- * Received roaster frames are decoded once and cached; a HiBean READ (polled
- * mode) or a periodic timer (stream mode) renders the TC4 status line and pushes
- * it over NUS TX. Inbound NUS RX commands are parsed and forwarded to the
- * roaster as control frames.
+ * Received roaster frames are decoded once and cached; a HiBean/Artisan READ
+ * (polled mode) or a periodic timer (stream mode) renders the TC4 status line
+ * and pushes it over the transport. Inbound commands are parsed and forwarded to
+ * the roaster as control frames.
  */
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "cubean_ble_stream.hpp"
 #include "cubean_metric_handler.hpp"
 #include "cubean_pid.hpp"
 #include "cubean_uart_interface.hpp"
 #include "tc4_hibean_protocol.hpp"
+#include "tc4_transport.hpp"
 
 namespace cubean
 {
@@ -45,11 +49,11 @@ struct HibeanBridgeConfig
 class HibeanBridge : public IFrameListener, public IBleEventListener, public ITemperatureSource, public IHeatSink
 {
   public:
-    HibeanBridge(CubeanUartInterface &uart, BleStream &ble, const HibeanBridgeConfig &config);
+    HibeanBridge(CubeanUartInterface &uart, ITc4Transport &transport, const HibeanBridgeConfig &config);
     ~HibeanBridge() override;
 
-    // Register listeners (must be called before uart.start()/ble.start()) and
-    // start the optional status stream task.
+    // Register listeners (must be called before uart.start() and any transport
+    // start()) and start the optional status stream task.
     bool start();
     void stop();
 
@@ -57,11 +61,16 @@ class HibeanBridge : public IFrameListener, public IBleEventListener, public ITe
     // PID commands. Without one the commands are logged and ignored.
     void attach_pid(PidController *pid);
 
+    // Add a second (or third) transport that this bridge also serves. Call
+    // before start() to serve BLE and direct USB-Serial at the same time: one
+    // bridge, one roaster link, both transports get the same data.
+    void attach_transport(ITc4Transport &transport);
+
     // IFrameListener (UART RX task): decode and cache the latest reading.
     void on_roaster_frame(const RoasterToControllerFrame &frame) override;
     void on_control_frame(const ControllerToRoasterFrame &frame) override;
 
-    // IBleEventListener (BLE dispatch task): parse and apply HiBean commands.
+    // ITc4TransportListener (transport dispatch task): parse/apply TC4 commands.
     void on_command(const std::uint8_t *data, std::size_t len) override;
     void on_subscribe(bool subscribed) override;
     void on_connect() override;
@@ -78,7 +87,13 @@ class HibeanBridge : public IFrameListener, public IBleEventListener, public ITe
     void handle_line(std::string_view line);
     void handle_pid_command(const Tc4Command &command);
     void apply_command(const RoasterCommand &command);
-    void publish_status();
+    // unsolicited=false: reply to a READ (all ready transports).
+    // unsolicited=true: streamed push (only transports that opt in, i.e. BLE).
+    void publish_status(bool unsolicited = false);
+
+    // Send one rendered line to the transports that should receive it.
+    void broadcast(const std::string &line, bool unsolicited = false);
+    bool any_transport_ready() const;
 
     RoasterMetrics latest_metrics() const;
     RoasterCommand snapshot_command() const;
@@ -88,7 +103,7 @@ class HibeanBridge : public IFrameListener, public IBleEventListener, public ITe
     void stream_loop();
 
     CubeanUartInterface &uart_;
-    BleStream &ble_;
+    std::vector<ITc4Transport *> transports_;
     HibeanBridgeConfig config_;
     MetricHandler handler_;
     PidController *pid_ = nullptr;

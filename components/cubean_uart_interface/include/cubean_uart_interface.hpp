@@ -54,10 +54,10 @@ class CubeanUartInterface
     virtual void stop() = 0;
 
     // Serialise and transmit one control frame. Safe to call from any task.
-    // Always returns false in Mode::MonitorOnly, where D+ is an input.
+    // Always returns false in Mode::MonitorOnly, where the TX line is unassigned.
     virtual bool send(const ControllerToRoasterFrame &frame) = 0;
 
-    // True when the interface owns D+ as a TX line (Mode::FullControl).
+    // True when the interface owns the roaster TX line (Mode::FullControl).
     virtual bool can_transmit() const = 0;
 
     // True while the factory-panel RX channel is running (Mode::MonitorOnly).

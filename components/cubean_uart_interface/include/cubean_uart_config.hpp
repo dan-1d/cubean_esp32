@@ -9,13 +9,19 @@ namespace cubean
 {
 
 // How the interface is wired to the roaster / factory control panel.
-//   FullControl: D- = roaster HW Control Tx -> ESP RX (GPIO19),
-//                D+ = ESP TX -> roaster HW Control Rx (GPIO20).
+//
+// The roaster link now uses the ESP32-S3's default UART0 pins, GPIO43 (TX) and
+// GPIO44 (RX), instead of the old native-USB D+/D- pins (GPIO19/20). Those two
+// pins are freed for the direct USB-Serial/JTAG link to the host computer
+// (cubean_usb_serial_stream).
+//
+//   FullControl: UART0, TX = GPIO43 -> roaster HW Control Rx,
+//                       RX = GPIO44 <- roaster HW Control Tx.
 //                One full-duplex UART; send() transmits control frames.
-//   MonitorOnly: D- = roaster HW Control Tx -> ESP RX (GPIO19)
-//                D+ = factory panel Tx -> ESP RX (GPIO20)
+//   MonitorOnly: roaster RX on UART0/GPIO43, panel RX on UART1/GPIO44.
 //                Two RX-only UARTs (the panel keeps talking to the HW Control
-//                over its own cable); send() always fails.
+//                over its own cable); both TX pins are left unassigned and
+//                send() always fails.
 enum class Mode
 {
     FullControl,
@@ -68,20 +74,25 @@ struct CubeanUartConfig
 
     Transport transport = Transport::Pins;
 
-    // Transport::Pins (hardware). Example defaults follow the USB-C D+/D- lines
-    // described in the README; confirm on the actual board.
-    int tx_gpio = 20; // D+ ; unused in Mode::MonitorOnly (D+ is the panel RX input)
-    int rx_gpio = 19; // D-
+    // Transport::Pins (hardware): ESP32-S3 default UART0 pins (GPIO43/44).
+    //   FullControl: tx_gpio = TX (GPIO43), rx_gpio = RX (GPIO44).
+    //   MonitorOnly: the roaster channel is UART0 RX and uses tx_gpio (GPIO43)
+    //                as its RX pin (there is no TX in this mode); rx_gpio (GPIO44)
+    //                is not used by the roaster channel.
+    int tx_gpio = 43;
+    int rx_gpio = 44;
 
-    // Transport::SerialPort (QEMU). 0..UART_NUM_MAX-1.
-    int serial_port = 1;
+    // Transport::SerialPort (QEMU) and Transport::Pins UART controller.
+    // Hardware defaults to UART0; QEMU overrides this to UART1 (the chardev
+    // that `make sim-qemu` binds), so the two never share a value in practice.
+    int serial_port = 0;
 
     // Mode::MonitorOnly: second, RX-only UART that taps the factory panel's Tx
-    // line (D+). Must differ from serial_port. Ignored in Mode::FullControl.
+    // line. Must differ from serial_port. Ignored in Mode::FullControl.
     // The panel speaks the same protocol as the HW Control link, so baud_rate,
     // data_bits, parity and stop_bits are shared by both RX channels.
-    int panel_rx_gpio = 20;         // D+ as an input
-    int panel_serial_port = 2;      // 0..UART_NUM_MAX-1, != serial_port
+    int panel_rx_gpio = 44;         // UART1 RX in monitor-only
+    int panel_serial_port = 1;      // 0..UART_NUM_MAX-1, != serial_port
     int panel_rx_buffer_size = 512; // 0 = reuse rx_buffer_size
 
     // Communication parameters. Defaults match the 8N1 roaster protocol

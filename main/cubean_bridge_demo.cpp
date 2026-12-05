@@ -1,0 +1,194 @@
+/*
+ * App wiring for the TC4 path: one roaster link, one or more host transports.
+ *
+ * Compiled when CONFIG_CUBEAN_BLE_ENABLE and/or CONFIG_CUBEAN_USB_SERIAL_ENABLE
+ * is set. It builds a single Cubean UART interface (the roaster), the BLE Nordic
+ * UART Service stream and/or the direct USB-Serial/JTAG stream, and one
+ * HibeanBridge attached to both transports. The bridge registers its listener on
+ * the shared UART and on every transport first, so no frame or command is missed
+ * during bring-up.
+ *
+ * Both transports share the same bridge, so a host connected over USB (Artisan,
+ * TC4) and a host connected over BLE (HiBean) see the same roaster data and the
+ * same commanded heat/fan state at the same time.
+ */
+#include "sdkconfig.h"
+
+#if CONFIG_CUBEAN_BLE_ENABLE || CONFIG_CUBEAN_USB_SERIAL_ENABLE
+
+#include <cstring>
+#include <memory>
+
+#include "cubean_ble_stream.hpp"
+#include "cubean_hibean_bridge.hpp"
+#include "cubean_pid.hpp"
+#include "cubean_pid_loop.hpp"
+#include "cubean_uart_interface.hpp"
+#if CONFIG_CUBEAN_USB_SERIAL_ENABLE
+#include "cubean_usb_serial_stream.hpp"
+#endif
+#include "esp_log.h"
+
+namespace
+{
+const char *TAG = "cubean_tc4_app";
+
+std::unique_ptr<cubean::CubeanUartInterface> g_uart;
+std::unique_ptr<cubean::BleStream> g_ble;
+#if CONFIG_CUBEAN_USB_SERIAL_ENABLE
+std::unique_ptr<cubean::UsbSerialStream> g_usb;
+#endif
+std::unique_ptr<cubean::HibeanBridge> g_bridge;
+std::unique_ptr<cubean::PidController> g_pid;
+std::unique_ptr<cubean::PidLoop> g_pid_loop;
+} // namespace
+
+extern "C" void cubean_bridge_demo_start(void)
+{
+    cubean::CubeanUartConfig uart_config;
+#if defined(CONFIG_CUBEAN_UART_MODE_MONITOR)
+    uart_config.mode = cubean::Mode::MonitorOnly;
+#else
+    uart_config.mode = cubean::Mode::FullControl;
+#endif
+
+#if defined(CONFIG_CUBEAN_BLE_DUMMY_SOURCE)
+    // No hardware: the mock transport synthesises roaster frames. This feeds both
+    // the BLE and the USB transport, so either host sees the synthetic profile.
+    uart_config.transport = cubean::Transport::Mock;
+    uart_config.mock_interval_ms = CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS;
+#else
+    uart_config.transport = cubean::Transport::Pins;
+#endif
+
+    g_uart = cubean::CubeanUartInterface::create(uart_config);
+    if (!g_uart)
+    {
+        ESP_LOGE(TAG, "failed to construct the Cubean UART interface");
+        return;
+    }
+
+    // BLE transport (optional).
+#if CONFIG_CUBEAN_BLE_ENABLE
+    cubean::BleStreamConfig ble_config;
+    std::strncpy(ble_config.device_name, CONFIG_CUBEAN_BLE_DEVICE_NAME, sizeof(ble_config.device_name) - 1);
+    ble_config.preferred_mtu = CONFIG_CUBEAN_BLE_PREFERRED_MTU;
+    g_ble = cubean::BleStream::create(ble_config);
+    if (!g_ble)
+    {
+        ESP_LOGW(TAG, "BLE stream unavailable; continuing without BLE");
+    }
+#endif
+
+    // USB-Serial/JTAG transport (optional).
+#if CONFIG_CUBEAN_USB_SERIAL_ENABLE
+    cubean::UsbSerialConfig usb_config;
+    usb_config.rx_buffer_size = CONFIG_CUBEAN_USB_SERIAL_RX_BUFFER_SIZE;
+    usb_config.tx_buffer_size = CONFIG_CUBEAN_USB_SERIAL_TX_BUFFER_SIZE;
+    g_usb = cubean::UsbSerialStream::create(usb_config);
+    if (!g_usb)
+    {
+        ESP_LOGW(TAG, "USB-Serial transport unavailable; continuing without it");
+    }
+#endif
+
+    cubean::ITc4Transport *first = nullptr;
+    if (g_ble)
+    {
+        first = g_ble.get();
+    }
+#if CONFIG_CUBEAN_USB_SERIAL_ENABLE
+    if (first == nullptr && g_usb)
+    {
+        first = g_usb.get();
+    }
+#endif
+    if (first == nullptr)
+    {
+        ESP_LOGE(TAG, "no TC4 transport available (BLE and USB both unavailable)");
+        return;
+    }
+
+    cubean::HibeanBridgeConfig bridge_config;
+#if defined(CONFIG_CUBEAN_BLE_DUMMY_SOURCE)
+    // Push a status line periodically (no READ needed) and decode the synthetic
+    // raw ramp with the HIGH curve for a smooth 80..260 C profile.
+    bridge_config.stream_status = true;
+    bridge_config.stream_interval_ms = CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS;
+    bridge_config.curve = cubean::TemperatureCurve::High;
+#elif CONFIG_CUBEAN_BLE_ENABLE
+    bridge_config.stream_status = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS > 0;
+    bridge_config.stream_interval_ms = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS;
+#endif
+    bridge_config.unit = cubean::TemperatureUnit::Celsius;
+    bridge_config.initial_command.family_state.family = cubean::RoasterFamily::Low;
+    bridge_config.initial_command.family_state.state = cubean::RoasterState::Idle;
+
+    g_bridge = std::make_unique<cubean::HibeanBridge>(*g_uart, *first, bridge_config);
+    if (g_ble && first != g_ble.get())
+    {
+        g_bridge->attach_transport(*g_ble);
+    }
+#if CONFIG_CUBEAN_USB_SERIAL_ENABLE
+    if (g_usb && first != g_usb.get())
+    {
+        g_bridge->attach_transport(*g_usb);
+    }
+#endif
+    g_bridge->start();
+
+    // PID temperature control. The controller starts in manual mode, so the loop
+    // is inert until a client sends PID;ON. It reads the bridge's cached bean
+    // temperature and applies heat through the bridge's control frames.
+    g_pid = std::make_unique<cubean::PidController>();
+    g_bridge->attach_pid(g_pid.get());
+    g_pid_loop = std::make_unique<cubean::PidLoop>(*g_pid, *g_bridge, *g_bridge);
+
+    // Start the host transports before the roaster link so clients can connect
+    // even if the UART bring-up fails.
+    if (g_ble && !g_ble->start())
+    {
+        ESP_LOGE(TAG, "failed to start the BLE stream");
+    }
+#if CONFIG_CUBEAN_USB_SERIAL_ENABLE
+    if (g_usb && !g_usb->start())
+    {
+        ESP_LOGE(TAG, "failed to start the USB-Serial/JTAG transport");
+    }
+#endif
+
+    const bool uart_started = g_uart->start(uart_config);
+    if (!uart_started)
+    {
+        ESP_LOGW(TAG, "Cubean UART interface failed to start; transports stay up but no roaster data will flow");
+    }
+
+    // Only run the control task when the ESP32 owns the TX line: in monitor-only
+    // mode the factory panel keeps control of the roaster.
+    if (uart_started && g_uart->can_transmit())
+    {
+        const cubean::PidConfig pid_config = g_pid->config();
+        g_pid_loop->start();
+        ESP_LOGI(TAG, "PID control ready (manual, Kp=%.2f Ki=%.2f Kd=%.2f, sample %u ms)", pid_config.kp, pid_config.ki,
+                 pid_config.kd, static_cast<unsigned>(pid_config.sample_time_ms));
+    }
+    else
+    {
+        ESP_LOGW(TAG, "PID control disabled: monitor-only mode has no transmit path");
+    }
+
+    ESP_LOGI(TAG, "TC4 bridge started (mode %s)",
+             uart_config.mode == cubean::Mode::MonitorOnly ? "monitor-only" : "full-control");
+    if (g_ble)
+    {
+        ESP_LOGI(TAG, "  BLE transport active");
+    }
+#if CONFIG_CUBEAN_USB_SERIAL_ENABLE
+    if (g_usb)
+    {
+        ESP_LOGI(TAG, "  USB-Serial/JTAG transport active");
+    }
+#endif
+}
+
+#endif // CONFIG_CUBEAN_BLE_ENABLE || CONFIG_CUBEAN_USB_SERIAL_ENABLE

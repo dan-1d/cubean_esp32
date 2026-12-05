@@ -26,8 +26,8 @@ The Bluetooth LE data stream must encapsulate the underlying wire protocol betwe
 
 ## Protocols between Roast Controller and System Controller
 The Cubean ESP32 System Controller supports the following protocols
-- TC4-style (HiBean) via Bluetooth LE
-- MQTT via Bluetooth LE software bridge
+- TC4-style via Bluetooth LE (HiBean)
+- TC4-style via USB serial direct to host computer (Artisan Scope)
 
 ## PID temperature control
 CuLink can hold a bean-temperature setpoint itself, so Artisan/HiBean PID
@@ -40,8 +40,21 @@ only runs in full-control mode. Defaults are compile-time values in
 `docs/pid_control.md`.
 
 ## Electrical Connections
-ESP32 connects to the Cubean UART interface using the ESP32 USB-C interface; however, it does not use the USB protocol and instead simply adapts the wires within the USB port: VBUS, GND, D+, and D-.
-D+ and D- are used as standard UART Rx or Tx signals.
+The ESP32-S3 has two independent links:
+
+- **Roaster link — real UART0.** Uses the ESP32-S3 default UART0 pins
+  **GPIO43 (TX)** and **GPIO44 (RX)**. (Earlier builds reused the native-USB
+  D+/D- pins GPIO19/20 as a plain UART; that is no longer the case.)
+- **Host link — native USB-Serial/JTAG.** The USB-Serial/JTAG peripheral on
+  GPIO19/20 appears on the host computer as a USB serial port (`/dev/ttyACM0`
+  or a COM port). Artisan Scope opens it **directly** in TC4 mode, sending and
+  receiving the TC4 ASCII lines over USB — no UART and no Python bridge. See
+  `docs/usb_serial_artisan.md`.
+
+> **Console note.** UART0 is now the roaster link and the USB-Serial/JTAG port
+> is the TC4 host link, so neither can also carry the ESP-IDF log console on a
+> build that uses both. The direct-USB build disables the console; see
+> `docs/usb_serial_artisan.md` and `sdkconfig.usb-serial.defaults`.
 
 
 **Voltage Warning**
@@ -62,22 +75,23 @@ Roaster_Tx: (+5V digital signal)
 ```
 
 ### Full Control Mode
-- Connect `D-` (GPIO19) to roaster's `HW Control Tx UART pin` (CuLink receives data fromo the HW Control unit)
-- Connect `D+` (GPIO20) to roaster's `HW Control Rx UART pin` (CuLink transmits data to the HW Control unit)
+- Connect roaster's `HW Control Tx UART pin` to CuLink UART0 **RX (GPIO44)** (through the 1K/2K divider)
+- Connect roaster's `HW Control Rx UART pin` to CuLink UART0 **TX (GPIO43)**
 
 ### Monitor Mode
-- Connect `D-` (GPIO19) to roaster's `HW Control Tx UART pin` (CuLink receives data fromo the HW Control unit)
-- Connect `D+` (GPIO20) to factory control panel System Controller's `Tx UART pin` (CuLink receives data from Contol panel that goes to the HW Control Unit HW Control unit)
+- Connect roaster's `HW Control Tx UART pin` to CuLink **UART0 RX (GPIO43)** (through the divider)
+- Connect factory control panel System Controller's `Tx UART pin` to CuLink **UART1 RX (GPIO44)** (through the divider)
 - Maintain the factory connection between the factory control panel and HW Control Unit
 
 In monitor mode both lines are inputs, so the `cubean_uart_interface` component
-opens **two RX-only UARTs**: the roaster status stream on `UART1` (GPIO19) and the
-factory panel's command stream on `UART2` (GPIO20). Transmitting is disabled
-(`can_transmit() == false`, `send()` returns `false`). Select the mode in
-`make menuconfig` → *Cubean UART interface* → *Operating mode* (or via
-`CONFIG_CUBEAN_UART_MODE_MONITOR`); the panel endpoint is configured with
-`CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 20) and `CONFIG_CUBEAN_UART_PANEL_PORT`
-(default 2, must differ from the roaster UART port).
+opens **two RX-only UARTs**: the roaster status stream on `UART0` (GPIO43) and the
+factory panel's command stream on `UART1` (GPIO44). Both TX pins are left
+unassigned. Transmitting is disabled (`can_transmit() == false`, `send()` returns
+`false`). Select the mode in `make menuconfig` → *Cubean UART interface* →
+*Operating mode* (or via `CONFIG_CUBEAN_UART_MODE_MONITOR`); the panel endpoint is
+configured with `CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 44) and
+`CONFIG_CUBEAN_UART_PANEL_PORT` (default 1, must differ from the roaster UART
+port).
 
 
 ## Supported Microcontrollers
@@ -170,10 +184,9 @@ messages are decoded by the firmware, but stack-address symbolication needs the
 If a BLE scanner does not see the device, isolate Bluetooth from the roaster
 link. With `CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` the firmware starts the
 NUS/TC4-HiBean bridge on a synthetic bean-temperature profile
-(`Transport::Mock`) instead of the Cubean UART, so the roaster peripheral and
-GPIO19/20 (shared with the ESP32-S3 USB-Serial/JTAG console) are never touched.
-The device advertises and serves dummy status lines regardless of the UART
-bring-up.
+(`Transport::Mock`) instead of the Cubean UART, so the roaster UART0
+(GPIO43/44) is never touched. The device advertises and serves dummy status
+lines regardless of the UART bring-up.
 
 This is the **default configuration** (`sdkconfig.defaults` enables
 `CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED`, `CONFIG_CUBEAN_BLE_ENABLE` and
@@ -183,8 +196,9 @@ This is the **default configuration** (`sdkconfig.defaults` enables
 - *Cubean BLE stream (HiBean)* → **Feed dummy roaster data over BLE (no UART,
   BLE bring-up)**.
 - Component config → *ESP System Settings* → console channels. The defaults use
-  UART0 as the primary console plus the USB-Serial/JTAG mirror, so logs are
-  visible over either the UART pins or `/dev/ttyACM0` for `make monitor`.
+  UART0 as the console. The USB-Serial/JTAG port is used by the direct TC4 link,
+  so it is not a console mirror; `make monitor` on `/dev/ttyACM0` shows TC4 data,
+  not logs (logs are on the UART0 pins).
 
 `sdkconfig.ble-demo.defaults` mirrors these defaults for a fresh configuration.
 Build, flash and monitor as usual:
@@ -316,6 +330,32 @@ I (174) cubean_uart: RX bean_temp=7.9 C temperature_raw=3796 frame=FE EF 0E D4 0
 `--csv PATH` records the values the controller receives (one row per **roaster -> controller** status frame) to a CSV with columns `elapsed_s, wall_time, tick, temp_c, temp_raw, heat, fan, mode, state`. It is independent of `--log`/`--quiet` and flushes every row, so the file is readable while the simulator runs. `make sim-qemu` writes it to `build-qemu/cubean_sim.csv`.
 
 Frame layout (authoritative: `SkywalkerRoasterLab/Cubean/src/main.cpp`): `FE EF`, temperature MSB/LSB at `[2]/[3]` (status) or filter/`0x00` (control), heat at `[4]`, fan at `[5]`, mode at `[6]`, family/state at `[7]`, `AA 55` at `[8..9]`, `sum([0..9]) & 0xFF` at `[10]`. The default sweep is in degrees C (8, 10, 12, ...) encoded to the raw code the firmware decodes; `--temp-unit raw` increments the raw 12-bit code itself.
+
+### Direct USB-serial (Artisan over the native USB port)
+
+Instead of Bluetooth, the ESP32-S3 can present the TC4 stream directly on its
+native **USB-Serial/JTAG** port (GPIO19/20, the connector pins that enumerate as
+`/dev/ttyACM0` / a COM port). Artisan Scope opens that port in **TC4 mode** and
+talks to the roaster through the ESP32 with no Python bridge and no BLE. The
+`cubean_usb_serial_stream` component owns the USB pipe and reuses the same
+`cubean_hibean_bridge` / `cubean_tc4_hibean` code as the BLE path.
+
+```
+Artisan (TC4, serial) ──USB──► ESP32-S3 USB-Serial/JTAG ──► HibeanBridge
+                                                              │
+                                    cubean_uart_interface (UART0) ──► roaster HW Control
+```
+
+It is **enabled by default** (`CONFIG_CUBEAN_USB_SERIAL_ENABLE=y`) and runs **at
+the same time as BLE**: `main/cubean_bridge_demo.cpp` builds one roaster link and
+one bridge, and attaches both the BLE and the USB-Serial transports to it, so a
+USB host (Artisan) and a BLE host (HiBean) share the same data and command state.
+The USB-Serial link is strictly polled — sample data is sent only in reply to
+Artisan's `READ`; only the BLE transport also streams unsolicited status lines.
+The default build keeps the BLE dummy source on, so both hosts see the synthetic
+profile until the roaster is attached (disable `CONFIG_CUBEAN_BLE_DUMMY_SOURCE`).
+Because the USB-Serial/JTAG port carries TC4, it cannot also be the log console;
+logs stay on UART0 for the dummy build. See `docs/usb_serial_artisan.md`.
 
 ### Artisan BLE bridge
 

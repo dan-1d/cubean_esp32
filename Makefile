@@ -61,7 +61,7 @@ QEMU_SDKCONFIG  ?= sdkconfig.qemu
 QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
 
 .PHONY: help image shell idf set-target configure compile build menuconfig \
-        flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid \
+        flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid test-tc4 \
         qemu-configure qemu qemu-console qemu-menuconfig sim-qemu sim-qemu-run
 
 help: ## show this help
@@ -212,3 +212,12 @@ test-pid: ## build and run the cubean_pid host unit tests (no device needed)
 	  components/cubean_pid/src/cubean_pid.cpp \
 	  components/cubean_pid/test_host/pid_tests.cpp \
 	  -o /tmp/cubean_pid_tests && /tmp/cubean_pid_tests'
+
+test-tc4: ## build and run the TC4/HiBean codec host unit tests (no device needed)
+	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \
+	  -Icomponents/cubean_tc4_hibean/include \
+	  -Icomponents/cubean_metric_handler/include \
+	  -Icomponents/cubean_uart_interface/include \
+	  components/cubean_tc4_hibean/src/tc4_hibean_protocol.cpp \
+	  components/cubean_tc4_hibean/test_host/tc4_tests.cpp \
+	  -o /tmp/cubean_tc4_tests && /tmp/cubean_tc4_tests'

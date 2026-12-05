@@ -7,10 +7,10 @@
 #   - Cubean BLE stream (HiBean) -> Feed dummy roaster data over BLE
 #   - Component config -> ESP System Settings -> Channel for console output
 #
-# With these settings the roaster UART (and therefore GPIO19/20, shared with
-# the ESP32-S3 USB-Serial/JTAG console) is never touched, the BLE/HiBean bridge
-# runs on a synthetic bean-temperature profile so a scanner / HiBean / Artisan
-# can discover it, and logs are available on the serial console(s).
+# With these settings the roaster UART0 (GPIO43/44) is never touched, the
+# BLE/HiBean bridge runs on a synthetic bean-temperature profile so a scanner /
+# HiBean / Artisan can discover it, and logs are available on the serial
+# console(s).
 
 CONFIG_CUBEAN_BLE_ENABLE=y
 CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y

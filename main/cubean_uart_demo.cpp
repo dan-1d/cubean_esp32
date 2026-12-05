@@ -73,7 +73,7 @@ class LoggingListener : public cubean::IFrameListener
                  static_cast<unsigned>(frame.temperature_raw), hex.data());
     }
 
-    // Monitor-only: the factory panel's command stream, tapped on D+.
+    // Monitor-only: the factory panel's command stream, tapped on UART1 RX (GPIO44).
     void on_control_frame(const cubean::ControllerToRoasterFrame &frame) override
     {
         ESP_LOGI(TAG, "RX panel>hw filter=%u heat=%u fan=%u mode=0x%02X family=0x%02X state=0x%X",

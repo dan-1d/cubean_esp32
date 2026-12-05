@@ -34,11 +34,28 @@ std::uint8_t clamp_percent(double value)
 }
 } // namespace
 
-HibeanBridge::HibeanBridge(CubeanUartInterface &uart, BleStream &ble, const HibeanBridgeConfig &config)
-    : uart_(uart), ble_(ble), config_(config), handler_(config.curve)
+HibeanBridge::HibeanBridge(CubeanUartInterface &uart, ITc4Transport &transport, const HibeanBridgeConfig &config)
+    : uart_(uart), config_(config), handler_(config.curve)
 {
+    attach_transport(transport);
     commanded_ = config_.initial_command;
     unit_ = config_.unit;
+}
+
+void HibeanBridge::attach_transport(ITc4Transport &transport)
+{
+    for (ITc4Transport *existing : transports_)
+    {
+        if (existing == &transport)
+        {
+            return;
+        }
+    }
+    transports_.push_back(&transport);
+    if (running_)
+    {
+        transport.set_listener(this);
+    }
 }
 
 HibeanBridge::~HibeanBridge()
@@ -60,7 +77,10 @@ bool HibeanBridge::start()
     }
 
     uart_.set_listener(this);
-    ble_.set_listener(this);
+    for (ITc4Transport *transport : transports_)
+    {
+        transport->set_listener(this);
+    }
     running_ = true;
 
     if (config_.stream_status && config_.stream_interval_ms > 0)
@@ -87,8 +107,11 @@ void HibeanBridge::stop()
         vTaskDelete(reinterpret_cast<TaskHandle_t>(stream_task_));
         stream_task_ = nullptr;
     }
+    for (ITc4Transport *transport : transports_)
+    {
+        transport->set_listener(nullptr);
+    }
     uart_.set_listener(nullptr);
-    ble_.set_listener(nullptr);
 }
 
 RoasterMetrics HibeanBridge::latest_metrics() const
@@ -204,13 +227,12 @@ void HibeanBridge::handle_line(std::string_view line)
     switch (parsed->type)
     {
     case Tc4CommandType::Read:
-        publish_status();
+        publish_status(false); // explicit reply to the poll
         return;
 
     case Tc4CommandType::Channel:
     {
-        const std::string response = format_channels();
-        ble_.notify(reinterpret_cast<const std::uint8_t *>(response.data()), response.size());
+        broadcast(format_channels());
         return;
     }
 
@@ -353,17 +375,48 @@ void HibeanBridge::apply_command(const RoasterCommand &command)
     }
 }
 
-void HibeanBridge::publish_status()
+void HibeanBridge::publish_status(bool unsolicited)
 {
     const RoasterMetrics metrics = latest_metrics();
     const RoasterCommand commanded = snapshot_command();
     const TemperatureUnit unit = snapshot_unit();
 
-    const std::string line = format_status(metrics, commanded, unit);
-    if (!line.empty())
+    broadcast(format_status(metrics, commanded, unit), unsolicited);
+}
+
+void HibeanBridge::broadcast(const std::string &line, bool unsolicited)
+{
+    if (line.empty())
     {
-        ble_.notify(reinterpret_cast<const std::uint8_t *>(line.data()), line.size());
+        return;
     }
+    for (ITc4Transport *transport : transports_)
+    {
+        if (!transport->ready())
+        {
+            continue;
+        }
+        // Streamed status goes only to transports that opt in (BLE/HiBean).
+        // The polled USB-Serial (Artisan) link gets a line only in reply to a
+        // command, so it never receives unsolicited sample data.
+        if (unsolicited && !transport->wants_unsolicited_status())
+        {
+            continue;
+        }
+        transport->send(reinterpret_cast<const std::uint8_t *>(line.data()), line.size());
+    }
+}
+
+bool HibeanBridge::any_transport_ready() const
+{
+    for (ITc4Transport *transport : transports_)
+    {
+        if (transport->ready())
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void HibeanBridge::on_subscribe(bool subscribed)
@@ -371,7 +424,7 @@ void HibeanBridge::on_subscribe(bool subscribed)
     ESP_LOGI(TAG, "HiBean %s", subscribed ? "subscribed" : "unsubscribed");
     if (subscribed)
     {
-        publish_status();
+        publish_status(true); // BLE stream push (unsolicited)
     }
 }
 
@@ -395,9 +448,9 @@ void HibeanBridge::stream_loop()
     while (running_)
     {
         vTaskDelay(pdMS_TO_TICKS(config_.stream_interval_ms));
-        if (running_ && ble_.ready())
+        if (running_ && any_transport_ready())
         {
-            publish_status();
+            publish_status(true); // periodic stream, BLE only
         }
     }
     vTaskDelete(nullptr);
