@@ -20,9 +20,9 @@ The firmware already speaks the Artisan TC4 ASCII dialect
 
 | Direction | Payload |
 |---|---|
-| Status (reply to `READ`) | `0,<BT>,<ET>,<heat>,<fan>\r\n` |
-| Channels (reply to `CHAN`) | `# Active channels set to 2100\r\n` |
-| Commands (Artisan → ESP32) | `READ`, `CHAN`, `UNITS;<C\|F>`, `OT1;<n>`, `OT2;<n>`, `DRUM;<n>`, `FILTER;<n>`, `COOL;<n>`, `OFF`, `ESTOP`, `PID;…`, `PID:…` |
+| Status (reply to `READ`) | `0,<BT>,0,<heat>,<fan>\r\n` (ET field is always 0: no ET sensor) |
+| Channels (reply to `CHAN`) | `# Active channels set to <mask>\r\n` (echoes the requested CHAN mask, default `2100`) |
+| Commands (Artisan → ESP32) | `READ`, `CHAN`, `UNITS;<C\|F>`, `OT1;<n>`, `OT2;<n>`, `DRUM;<n>`, `FILTER;<n>`, `FILT;<w>`, `COOL;<n>`, `OFF`, `ESTOP`, `PID;…`, `PID:…` |
 
 Those are the same strings described in the reference
 `TC4-shield/.../aArtisan/commands.txt`. The ESP32 chunks notifications to
@@ -101,7 +101,7 @@ Artisan receives data before connecting hardware:
 
 - `CHAN` → `# Active channels set to 2100`
 - `UNITS;<C|F>` → selects the reported temperature scale (the dummy starts in °C)
-- `READ` → `0,25.0,25.0,0,0` in °C, or `0,77.0,77.0,0,0` after `UNITS;F`
+- `READ` → `0,25.0,0,0,0` in °C, or `0,77.0,0,0,0` after `UNITS;F`
 
 ## Requirements
 

@@ -93,6 +93,37 @@ configured with `CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 44) and
 `CONFIG_CUBEAN_UART_PANEL_PORT` (default 1, must differ from the roaster UART
 port).
 
+### Panel state and temperature-curve selection (future consideration)
+
+The factory panel's 11-byte control frames carry more than heat and fan. Byte
+`[7]` — the same `family | state` byte CuLink writes when it is the System
+Controller — is decoded by `ControllerToRoasterFrame::deserialize()` as:
+
+| Nibble | Field | Values |
+|---|---|---|
+| high | temperature family | `0x20` LOW (below ~80 °C), `0x30` HIGH |
+| low | roaster state | `0x0` idle, `0x5` active, `0x6` active-cooling-auto, `0x8` bean-cooling-low-temp, `0xE` bean-cooling-high-temp |
+
+`[2]` is the air-filter level (1–5), `[4]` heat (0–100), `[5]` fan (0–100) and
+`[6]` the drum/mode byte (`0x02` running, `0x00` stopped).
+
+In monitor mode CuLink currently mirrors the panel's `[4]`/`[5]` heat and fan
+into the TC4/HiBean status line (`0,BT,0,heat,fan`) so a connected host sees the
+panel's real settings. The drum, cooling-state and filter bytes are decoded but
+only logged at debug level, because the TC4 `READ` line has no fields for them
+(the reference firmware reports them over a separate JSON/WebSocket API).
+
+The reference firmware (`SkywalkerRoasterLab/Cubean/src/main.cpp`) also uses the
+panel's `[7]` high nibble (`panelState`) to choose which temperature curve
+decodes the roaster's raw ADC reading when a panel is present; without a panel it
+falls back to automatic LOW/HIGH selection. CuLink does **not** consume the panel
+state for curve selection yet: `MetricHandler` always uses its own automatic
+curve selection (78/80 °C hysteresis). Future work: feed the panel's family
+nibble into `MetricHandler` to force the LOW/HIGH curve in monitor mode
+(matching the reference), and use the state nibble (idle / active / cooling) to
+label or gate the reported values. This section records the byte meaning so that
+change can be made without re-deriving it.
+
 
 ## Supported Microcontrollers
 - ESP32S3

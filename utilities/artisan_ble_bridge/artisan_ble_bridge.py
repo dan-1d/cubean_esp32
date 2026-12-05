@@ -6,7 +6,7 @@ serial device that Artisan Scope can open in TC4 mode. The ESP32 already speaks
 the Artisan-compatible TC4 ASCII dialect, so this tool is a bidirectional
 transport bridge, not a re-encoder:
 
-    BLE NUS TX (notify, "0,BT,ET,heat,fan\\r\\n")  -> virtual serial port
+    BLE NUS TX (notify, "0,BT,0,heat,fan\\r\\n")  -> virtual serial port
     Artisan serial ("READ\\n", "OT1;50\\n", ...)      -> BLE NUS RX (write)
 
 Protocol references:
@@ -66,11 +66,11 @@ DUMMY_CHANNELS = b"# Active channels set to 2100\r\n"
 def dummy_status(corf: str) -> bytes:
     """Render the TC4 status line for the selected temperature scale.
 
-    Mirrors handleREAD() in the reference firmware: BT == ET, one decimal
-    place, and Fahrenheit when ``UNITS;F`` was received.
+    Mirrors handleREAD() in the reference firmware: one decimal place, the ET
+    field is 0 (no ET sensor), and Fahrenheit when ``UNITS;F`` was received.
     """
     temperature = DUMMY_TEMP_C * 1.8 + 32.0 if corf == "F" else DUMMY_TEMP_C
-    return f"0,{temperature:.1f},{temperature:.1f},0,0\r\n".encode("ascii")
+    return f"0,{temperature:.1f},0,0,0\r\n".encode("ascii")
 
 
 class BridgeError(Exception):

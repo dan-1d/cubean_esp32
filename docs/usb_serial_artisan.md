@@ -54,15 +54,30 @@ Identical to the BLE path (both use `components/cubean_tc4_hibean`):
 
 | Direction | Data |
 |---|---|
-| Status (reply to `READ`) | `0,<BT>,<ET>,<heat>,<fan>\r\n` |
-| Channels (reply to `CHAN`) | `# Active channels set to 2100\r\n` |
-| Commands (host → ESP32) | `READ`, `CHAN`, `UNITS;<C\|F>`, `OT1;<n>`, `OT2;<n>`, `DRUM;<n>`, `FILTER;<n>`, `COOL;<n>`, `OFF`, `ESTOP`, `PID;…`, `PID:…` |
+| Status (reply to `READ`) | `0,<BT>,0,<heat>,<fan>\r\n` (ET field is always 0: no ET sensor) |
+| Channels (reply to `CHAN`) | `# Active channels set to <mask>\r\n` (echoes the requested CHAN mask, default `2100`) |
+| Commands (host → ESP32) | `READ`, `CHAN`, `UNITS;<C\|F>`, `OT1;<n>`, `OT2;<n>`, `DRUM;<n>`, `FILTER;<n>`, `FILT;<w>`, `COOL;<n>`, `OFF`, `ESTOP`, `PID;…`, `PID:…` |
+
+This is the HiBean order: the second comma field is **BT** and the third is **ET**
+(always `0`, no ET sensor). HiBean reads BT from the second field directly.
+
+Artisan's `ARDUINOTC4` meter reads BT from the third field and ET from the second
+(the opposite), so to use this line in Artisan enable **`swapETBT=true`** and
+select a non-"None" ET channel as well as a BT channel (the defaults ET=1, BT=2
+are fine). With `swapETBT=true`, Artisan takes BT from the second field (bean
+temperature) and ET from the third (`0`).
 
 The USB-Serial link is **strictly polled**: the ESP32 writes a status line only
 in direct reply to `READ` (and the channel handshake in reply to `CHAN`). It
 never pushes unsolicited sample data. The BLE transport, by contrast, may also
 stream status lines to HiBean between reads. This is enforced per transport via
 `ITc4Transport::wants_unsolicited_status()`: BLE opts in, USB-Serial does not.
+
+In **monitor-only** mode the factory panel owns the roaster, so the `heat`/`fan`
+fields of the status line echo the panel's latest control frame rather than the
+ESP32's own `commanded_` state. The TC4 status line has no drum, cooling or
+filter field; those panel values are decoded and logged at debug level only (the
+reference firmware reports them over a separate JSON/WebSocket API).
 
 PID commands are applied by the attached `cubean_pid` controller exactly as for
 BLE (see `docs/pid_control.md`).
@@ -122,7 +137,7 @@ as `sdkconfig.ble-demo.defaults` is used). It is not merged into an existing
    - Linux: `ls /dev/ttyACM*`; add your user to the `dialout` group if needed.
    - Windows: check Device Manager → Ports (COM & LPT).
 2. Artisan → **Config → Port** → select that port; **Meter** → `TC4`.
-3. Artisan writes `CHAN` / `READ` and reads `0,BT,ET,heat,fan` back; `OT1;…` etc.
+3. Artisan writes `CHAN` / `READ` and reads `0,BT,0,heat,fan` back; `OT1;…` etc.
    reach the roaster in full-control mode.
 
 The USB CDC baud rate is irrelevant (the host and ESP32-S3 negotiate the USB

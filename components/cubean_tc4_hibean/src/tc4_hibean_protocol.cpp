@@ -2,9 +2,12 @@
  * TC4/HiBean ASCII protocol codec implementation.
  *
  * Strings and command grammar follow the reference firmware:
- *   - handleREAD()  -> "0,<BT>,<ET>,<heat>,<fan>\r\n"
- *   - handleCHAN()  -> "# Active channels set to 2100\r\n"
- *   - parseAndExecuteCommands() -> OT1/OT2/DRUM/FILTER/COOL/OFF/ESTOP/PID/UNITS
+ *   - handleREAD()  -> "0,<BT>,0,<heat>,<fan>\r\n"  (ET field is 0: no ET sensor)
+ *   - handleCHAN()  -> "# Active channels set to <mask>\r\n"
+ *   - parseAndExecuteCommands() -> OT1/OT2/DRUM/FILTER/FILT/COOL/OFF/ESTOP/PID/UNITS
+ *
+ * Drum and cooling are command-only on the wire; the reference HiBean firmware
+ * reports them over a separate JSON/WebSocket API, not on the READ status line.
  */
 #include "tc4_hibean_protocol.hpp"
 
@@ -94,9 +97,29 @@ std::uint8_t clamp_filter(double value)
 
 } // namespace
 
-std::string format_channels()
+std::string format_channels(std::string_view mask)
 {
-    return "# Active channels set to 2100\r\n";
+    if (mask.empty())
+    {
+        mask = "2100";
+    }
+    return std::string("# Active channels set to ") + std::string(mask) + "\r\n";
+}
+
+std::string format_filter_weight(int weight)
+{
+    char buffer[64];
+    const int written = std::snprintf(buffer, sizeof(buffer), "# Physical channel 1 filter set to %d\r\n", weight);
+    if (written <= 0)
+    {
+        return std::string();
+    }
+    return std::string(buffer, static_cast<std::size_t>(written));
+}
+
+std::string format_units(TemperatureUnit unit)
+{
+    return unit == TemperatureUnit::Fahrenheit ? "# Units set to F\r\n" : "# Units set to C\r\n";
 }
 
 std::string format_status(const RoasterMetrics &metrics, const RoasterCommand &commanded, TemperatureUnit unit)
@@ -107,11 +130,12 @@ std::string format_status(const RoasterMetrics &metrics, const RoasterCommand &c
         temperature = temperature * 1.8f + 32.0f;
     }
 
-    // "0,<BT>,<ET>,<heat>,<fan>\r\n" with one decimal place (reference handleREAD).
+    // "0,<BT>,0,<heat>,<fan>\r\n" with one decimal place (reference handleREAD).
+    // HiBean reads BT from the second field; ET (third) is 0 (no ET sensor).
     char buffer[96];
     const int written =
-        std::snprintf(buffer, sizeof(buffer), "0,%.1f,%.1f,%u,%u\r\n", static_cast<double>(temperature),
-                      static_cast<double>(temperature), static_cast<unsigned>(commanded.heat_percentage),
+        std::snprintf(buffer, sizeof(buffer), "0,%.1f,0,%u,%u\r\n", static_cast<double>(temperature),
+                      static_cast<unsigned>(commanded.heat_percentage),
                       static_cast<unsigned>(commanded.fan_speed_percentage));
     if (written <= 0)
     {
@@ -173,6 +197,7 @@ std::optional<Tc4Command> parse_command(std::string_view line)
     if (name == "CHAN")
     {
         command.type = Tc4CommandType::Channel;
+        command.param_text = param; // requested channel mask, e.g. "1200"
         return command;
     }
     if (name == "UNITS")
@@ -202,6 +227,14 @@ std::optional<Tc4Command> parse_command(std::string_view line)
     if (name == "FILTER")
     {
         command.type = Tc4CommandType::Filter;
+        command.value = to_double(param);
+        return command;
+    }
+    if (name == "FILT")
+    {
+        // Temperature-filter weight (reference CMD_FILTER_WEIGHT). Only the first
+        // value of "FILT;70,70,70,70" is parsed; it is acknowledged, not applied.
+        command.type = Tc4CommandType::FilterWeight;
         command.value = to_double(param);
         return command;
     }
@@ -323,6 +356,7 @@ std::optional<RoasterCommand> to_roaster_command(const Tc4Command &command, cons
     case Tc4CommandType::Read:
     case Tc4CommandType::Channel:
     case Tc4CommandType::Units:
+    case Tc4CommandType::FilterWeight:
     case Tc4CommandType::PidEnable:
     case Tc4CommandType::PidDisable:
     case Tc4CommandType::PidSetpoint:

@@ -97,6 +97,8 @@ class HibeanBridge : public IFrameListener, public IBleEventListener, public ITe
 
     RoasterMetrics latest_metrics() const;
     RoasterCommand snapshot_command() const;
+    // Monitor-only: copy the latest factory-panel command; false if none seen.
+    bool snapshot_panel_command(RoasterCommand &out) const;
     TemperatureUnit snapshot_unit() const;
 
     static void stream_task_entry(void *arg);
@@ -113,6 +115,11 @@ class HibeanBridge : public IFrameListener, public IBleEventListener, public ITe
     bool have_latest_ = false;
     std::uint32_t latest_rx_ms_ = 0;
     RoasterCommand commanded_{};
+    // Monitor-only: latest control frame tapped from the factory panel line. The
+    // status line echoes its heat/fan; drum/mode, cooling state and filter are
+    // retained here for diagnostics (the TC4 READ line has no fields for them).
+    RoasterCommand panel_command_{};
+    bool have_panel_command_ = false;
     TemperatureUnit unit_ = TemperatureUnit::Celsius;
 
     volatile bool running_ = false;

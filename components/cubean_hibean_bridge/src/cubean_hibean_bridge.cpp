@@ -126,6 +126,17 @@ RoasterCommand HibeanBridge::snapshot_command() const
     return commanded_;
 }
 
+bool HibeanBridge::snapshot_panel_command(RoasterCommand &out) const
+{
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (!have_panel_command_)
+    {
+        return false;
+    }
+    out = panel_command_;
+    return true;
+}
+
 TemperatureUnit HibeanBridge::snapshot_unit() const
 {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -188,9 +199,19 @@ std::uint8_t HibeanBridge::heat_percent() const
 
 void HibeanBridge::on_control_frame(const ControllerToRoasterFrame &frame)
 {
-    // Monitor-only echo of the factory panel's control frame: not needed to
-    // serve HiBean, but useful for diagnostics.
-    ESP_LOGD(TAG, "panel>hw heat=%u fan=%u", static_cast<unsigned>(frame.heat), static_cast<unsigned>(frame.fan));
+    // Monitor-only tap of the factory panel's control frame. Cache it so the
+    // status line can echo the panel's real heat/fan, and keep the drum/mode,
+    // cooling state and filter for diagnostics. The ESP32's own commanded_ state
+    // never reaches the roaster in monitor mode, so it is not the truth here.
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        panel_command_ = MetricHandler::to_command(frame);
+        have_panel_command_ = true;
+    }
+    ESP_LOGD(TAG, "panel>hw filter=%u heat=%u fan=%u mode=0x%02X family=0x%02X state=0x%X",
+             static_cast<unsigned>(frame.filter), static_cast<unsigned>(frame.heat), static_cast<unsigned>(frame.fan),
+             static_cast<unsigned>(frame.mode), static_cast<unsigned>(frame.family),
+             static_cast<unsigned>(frame.state));
 }
 
 void HibeanBridge::on_command(const std::uint8_t *data, std::size_t len)
@@ -232,16 +253,28 @@ void HibeanBridge::handle_line(std::string_view line)
 
     case Tc4CommandType::Channel:
     {
-        broadcast(format_channels());
+        // Echo the channel mask the host asked for (e.g. CHAN;1200 -> 1200).
+        broadcast(format_channels(parsed->param_text));
         return;
     }
 
     case Tc4CommandType::Units:
     {
-        std::lock_guard<std::mutex> lock(state_mutex_);
-        unit_ = parsed->unit_cf == 'F' ? TemperatureUnit::Fahrenheit : TemperatureUnit::Celsius;
+        TemperatureUnit unit = TemperatureUnit::Celsius;
+        {
+            std::lock_guard<std::mutex> lock(state_mutex_);
+            unit_ = parsed->unit_cf == 'F' ? TemperatureUnit::Fahrenheit : TemperatureUnit::Celsius;
+            unit = unit_;
+        }
+        // Acknowledge so hosts (Artisan) do not wait for the serial timeout.
+        broadcast(format_units(unit));
         return;
     }
+
+    case Tc4CommandType::FilterWeight:
+        // Temperature-filter weights are acknowledged (not applied); see the codec.
+        broadcast(format_filter_weight(static_cast<int>(parsed->value)));
+        return;
 
     case Tc4CommandType::PidEnable:
     case Tc4CommandType::PidDisable:
@@ -378,9 +411,19 @@ void HibeanBridge::apply_command(const RoasterCommand &command)
 void HibeanBridge::publish_status(bool unsolicited)
 {
     const RoasterMetrics metrics = latest_metrics();
-    const RoasterCommand commanded = snapshot_command();
-    const TemperatureUnit unit = snapshot_unit();
+    RoasterCommand commanded = snapshot_command();
 
+    // Monitor-only mode: the factory panel owns the roaster, so echo the panel's
+    // latest heat/fan instead of this controller's own command state (which never
+    // reaches the roaster on the RX-only link). Falls back to commanded_ until the
+    // first panel frame arrives or when not monitoring the panel.
+    RoasterCommand panel;
+    if (uart_.monitoring_panel() && snapshot_panel_command(panel))
+    {
+        commanded = panel;
+    }
+
+    const TemperatureUnit unit = snapshot_unit();
     broadcast(format_status(metrics, commanded, unit), unsolicited);
 }
 

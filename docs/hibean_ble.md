@@ -16,7 +16,7 @@ implements that path with three components layered on top of the existing
                                                                      │
                                      cubean_tc4_hibean::format_status│
                                                                      ▼
- HiBean ◄── NUS TX notify ◄── cubean_ble_stream::notify("0,BT,ET,heat,fan\r\n")
+ HiBean ◄── NUS TX notify ◄── cubean_ble_stream::notify("0,BT,0,heat,fan\r\n")
    │
    └──► NUS RX write ──► cubean_tc4_hibean::parse_command ──► RoasterCommand
                                                             └──► uart.send()
@@ -47,8 +47,8 @@ firmware's `MyCallbacks` + `processBleQueueBurst()`.
 
 | Direction | Data |
 |---|---|
-| Status (reply to `READ`) | `0,<BT>,<ET>,<heat>,<fan>\r\n` |
-| Channels (reply to `CHAN`) | `# Active channels set to 2100\r\n` |
+| Status (reply to `READ`) | `0,<BT>,0,<heat>,<fan>\r\n` (ET field is always 0: no ET sensor) |
+| Channels (reply to `CHAN`) | `# Active channels set to <mask>\r\n` (echoes the requested CHAN mask, default `2100`) |
 
 Commands (case-insensitive): `READ`, `CHAN`, `UNITS;<C|F>`, `OT1;<0-100>`
 (heat), `OT2;<0-100>` (fan), `DRUM;<0|1>`, `FILTER;<1-5>`, `COOL;<0-100>`,
@@ -65,6 +65,14 @@ returns to manual with the heater off, `PID;SV;<n>` sets the setpoint and
 `PID:<heat>;<fan>;<setpoint>` applies heat and fan manually and stores the
 setpoint. `OT1`, `COOL`, `OFF` and `ESTOP` always take the heater back to manual
 control. See `docs/pid_control.md` for the algorithm, defaults and fail-safe.
+
+In **monitor-only** mode the ESP32 does not drive the roaster; the factory panel
+does. There the `heat`/`fan` fields of the status line echo the latest control
+frame tapped from the factory panel, so a connected host sees the panel's real
+settings rather than the ESP32's own `commanded_` state. The TC4 status line has
+no field for drum, cooling state or filter: those are decoded from the panel tap
+and logged at debug level only, matching the reference firmware, which reports
+them over a separate JSON/WebSocket API rather than the TC4 `READ` line.
 
 ## Configuration
 

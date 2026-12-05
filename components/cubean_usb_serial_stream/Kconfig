@@ -9,7 +9,7 @@ menu "Cubean USB-Serial TC4 (direct to host)"
             When enabled, app_main() starts the direct USB-Serial/JTAG TC4
             transport. Artisan Scope opens the ESP32-S3's USB port (/dev/ttyACM0
             or a COM port) directly in TC4 mode and exchanges the TC4 ASCII lines
-            ("0,BT,ET,heat,fan", READ, CHAN, OT1, ...).
+            ("0,BT,0,heat,fan", READ, CHAN, OT1, ...).
 
             This is the "TC4-style via USB serial direct to host computer" path.
             It runs at the same time as the BLE Nordic UART Service: both

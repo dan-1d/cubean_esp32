@@ -53,11 +53,18 @@ void test_channel_handshake()
     const auto chan = cubean::parse_command("CHAN");
     CHECK(chan.has_value());
     CHECK(chan->type == cubean::Tc4CommandType::Channel);
+
+    // CHAN;<mask> is echoed back so the host sees the mask it requested.
+    const auto chan_mask = cubean::parse_command("CHAN;1200");
+    CHECK(chan_mask.has_value());
+    CHECK(chan_mask->type == cubean::Tc4CommandType::Channel);
+    CHECK_EQ(chan_mask->param_text, std::string("1200"));
+    CHECK_EQ(cubean::format_channels(chan_mask->param_text), std::string("# Active channels set to 1200\r\n"));
 }
 
 void test_temperature_scale()
 {
-    // UNITS;<C|F> selects the scale; READ output follows it (BT == ET).
+    // UNITS;<C|F> selects the scale; the READ BT field (second) follows it (ET is 0).
     const auto units_f = cubean::parse_command("UNITS;F");
     CHECK(units_f.has_value());
     CHECK(units_f->type == cubean::Tc4CommandType::Units);
@@ -75,10 +82,25 @@ void test_temperature_scale()
     commanded.fan_speed_percentage = 30;
 
     CHECK_EQ(cubean::format_status(metrics, commanded, cubean::TemperatureUnit::Celsius),
-             std::string("0,105.3,105.3,50,30\r\n"));
+             std::string("0,105.3,0,50,30\r\n"));
     // 105.3 C -> 221.54 F, one decimal place.
     CHECK_EQ(cubean::format_status(metrics, commanded, cubean::TemperatureUnit::Fahrenheit),
-             std::string("0,221.5,221.5,50,30\r\n"));
+             std::string("0,221.5,0,50,30\r\n"));
+}
+
+void test_filter_and_units()
+{
+    // FILT;<w> (temperature-filter weight): only the first value of the comma list
+    // is parsed, and it is acknowledged like the reference firmware.
+    const auto filt = cubean::parse_command("FILT;70,70,70,70");
+    CHECK(filt.has_value());
+    CHECK(filt->type == cubean::Tc4CommandType::FilterWeight);
+    CHECK(filt->value == 70.0);
+    CHECK_EQ(cubean::format_filter_weight(70), std::string("# Physical channel 1 filter set to 70\r\n"));
+
+    // UNITS;<C|F> is acknowledged with a '#' line so hosts do not stall.
+    CHECK_EQ(cubean::format_units(cubean::TemperatureUnit::Celsius), std::string("# Units set to C\r\n"));
+    CHECK_EQ(cubean::format_units(cubean::TemperatureUnit::Fahrenheit), std::string("# Units set to F\r\n"));
 }
 
 void test_commands()
@@ -105,6 +127,7 @@ int main()
 {
     test_channel_handshake();
     test_temperature_scale();
+    test_filter_and_units();
     test_commands();
 
     if (g_failures == 0)

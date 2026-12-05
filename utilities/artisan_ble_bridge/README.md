@@ -3,7 +3,7 @@
 Bridges the Cubean ESP32's **TC4/HiBean stream over BLE (Nordic UART Service)**
 to a **serial port** that [Artisan Scope](https://artisan-scope.org/) can open in
 TC4 mode. The ESP32 already emits the Artisan-compatible TC4 ASCII dialect
-(`0,BT,ET,heat,fan\r\n`, `# Active channels set to 2100\r\n`, `READ`, `CHAN`,
+(`0,BT,ET,heat,fan\r\n`, `# Active channels set to <mask>\r\n`, `READ`, `CHAN`,
 `OT1`, `OT2`, …), so this tool is a pure transport bridge — it never re-encodes
 the data.
 
