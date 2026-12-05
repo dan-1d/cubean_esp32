@@ -6,8 +6,7 @@
  * (SkywalkerRoasterLab/Cubean/src/main.cpp, handleREAD()/handleCHAN() and
  * parseAndExecuteCommands()) is the authoritative source for the exact strings.
  *
- * This component is pure C++ (no ESP-IDF headers) so it can be unit-tested on
- * the host. It converts between the engineering-unit structs of
+ * It converts between the engineering-unit structs of
  * cubean_metric_handler and the TC4/HiBean wire format:
  *
  *   status   : "0,<bean>,<env>,<burner>,<fan>\r\n"

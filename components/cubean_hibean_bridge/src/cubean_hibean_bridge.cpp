@@ -14,6 +14,24 @@ namespace cubean
 namespace
 {
 const char *TAG = "cubean_hibean";
+
+std::uint32_t now_ms()
+{
+    return static_cast<std::uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+std::uint8_t clamp_percent(double value)
+{
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+    if (value >= static_cast<double>(HEAT_FAN_MAX))
+    {
+        return HEAT_FAN_MAX;
+    }
+    return static_cast<std::uint8_t>(value + 0.5);
+}
 } // namespace
 
 HibeanBridge::HibeanBridge(CubeanUartInterface &uart, BleStream &ble, const HibeanBridgeConfig &config)
@@ -97,6 +115,52 @@ void HibeanBridge::on_roaster_frame(const RoasterToControllerFrame &frame)
     std::lock_guard<std::mutex> lock(state_mutex_);
     latest_ = metrics;
     have_latest_ = true;
+    latest_rx_ms_ = now_ms();
+}
+
+void HibeanBridge::attach_pid(PidController *pid)
+{
+    pid_ = pid;
+}
+
+bool HibeanBridge::read_celsius(float &out)
+{
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (!have_latest_)
+    {
+        return false;
+    }
+    if ((now_ms() - latest_rx_ms_) > CUBEAN_PID_STALE_TIMEOUT_MS)
+    {
+        return false;
+    }
+    out = latest_.bean_temp_c;
+    return true;
+}
+
+void HibeanBridge::set_heat_percent(std::uint8_t percent)
+{
+    RoasterCommand command;
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        commanded_.heat_percentage = percent;
+        if (percent > 0)
+        {
+            commanded_.family_state.state = RoasterState::Active;
+        }
+        command = commanded_;
+    }
+    if (uart_.can_transmit())
+    {
+        uart_.send(MetricHandler::to_frame(command));
+    }
+    ESP_LOGD(TAG, "PID applied heat=%u %%", static_cast<unsigned>(percent));
+}
+
+std::uint8_t HibeanBridge::heat_percent() const
+{
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    return commanded_.heat_percentage;
 }
 
 void HibeanBridge::on_control_frame(const ControllerToRoasterFrame &frame)
@@ -164,25 +228,128 @@ void HibeanBridge::handle_line(std::string_view line)
     case Tc4CommandType::PidKi:
     case Tc4CommandType::PidKd:
     case Tc4CommandType::PidCombined:
-        // Recognised for compatibility; PID control is not implemented here.
-        ESP_LOGI(TAG, "PID command received (no PID layer attached)");
+        handle_pid_command(*parsed);
         return;
 
     default:
     {
+        // Manual heat, cooling and shutdown take the heater away from the PID
+        // (handleOT1()/handleCOOL()/shutdown()/eStop() in the reference).
+        if (parsed->type == Tc4CommandType::HeaterOt1 || parsed->type == Tc4CommandType::Cool ||
+            parsed->type == Tc4CommandType::Off || parsed->type == Tc4CommandType::EStop)
+        {
+            if (pid_ != nullptr)
+            {
+                pid_->set_mode(PidMode::Manual);
+            }
+        }
+
         const RoasterCommand current = snapshot_command();
         const std::optional<RoasterCommand> updated = to_roaster_command(*parsed, current);
         if (!updated.has_value())
         {
             return;
         }
-        {
-            std::lock_guard<std::mutex> lock(state_mutex_);
-            commanded_ = *updated;
-        }
-        uart_.send(MetricHandler::to_frame(*updated));
+        apply_command(*updated);
         return;
     }
+    }
+}
+
+void HibeanBridge::handle_pid_command(const Tc4Command &command)
+{
+    if (pid_ == nullptr)
+    {
+        ESP_LOGW(TAG, "PID command received but no PID controller is attached");
+        return;
+    }
+
+    switch (command.type)
+    {
+    case Tc4CommandType::PidEnable:
+        pid_->set_mode(PidMode::Automatic);
+        ESP_LOGI(TAG, "PID enabled (setpoint %.1f C)", pid_->setpoint());
+        return;
+
+    case Tc4CommandType::PidDisable:
+    {
+        pid_->set_mode(PidMode::Manual);
+        RoasterCommand updated;
+        {
+            std::lock_guard<std::mutex> lock(state_mutex_);
+            commanded_.heat_percentage = 0;
+            updated = commanded_;
+        }
+        apply_command(updated);
+        ESP_LOGI(TAG, "PID disabled, heater off");
+        return;
+    }
+
+    case Tc4CommandType::PidSetpoint:
+        if (!pid_->set_setpoint(command.value))
+        {
+            const PidConfig config = pid_->config();
+            ESP_LOGW(TAG, "PID setpoint %.1f C rejected (valid range %.1f..%.1f C)", command.value, config.setpoint_min,
+                     config.setpoint_max);
+            return;
+        }
+        ESP_LOGI(TAG, "PID setpoint %.1f C", pid_->setpoint());
+        return;
+
+    case Tc4CommandType::PidKp:
+    case Tc4CommandType::PidKi:
+    case Tc4CommandType::PidKd:
+    {
+        const PidConfig config = pid_->config();
+        const double kp = (command.type == Tc4CommandType::PidKp) ? command.value : config.kp;
+        const double ki = (command.type == Tc4CommandType::PidKi) ? command.value : config.ki;
+        const double kd = (command.type == Tc4CommandType::PidKd) ? command.value : config.kd;
+        pid_->set_tunings(kp, ki, kd);
+        const PidConfig applied = pid_->config();
+        ESP_LOGI(TAG, "PID tunings Kp=%.2f Ki=%.2f Kd=%.2f", applied.kp, applied.ki, applied.kd);
+        return;
+    }
+
+    case Tc4CommandType::PidCombined:
+    {
+        // Artisan "PID:<heat>;<fan>;<setpoint>": apply heat and fan manually and
+        // store the setpoint, like applyArtisanPID() in the reference server.
+        const double setpoint = command.value3;
+        if (!pid_->set_setpoint(setpoint))
+        {
+            const PidConfig config = pid_->config();
+            ESP_LOGW(TAG, "Artisan PID setpoint %.1f C rejected (valid range %.1f..%.1f C)", setpoint,
+                     config.setpoint_min, config.setpoint_max);
+        }
+
+        RoasterCommand updated = snapshot_command();
+        updated.heat_percentage = clamp_percent(command.value);
+        updated.fan_speed_percentage = clamp_percent(command.value2);
+        if (updated.heat_percentage > 0 || updated.fan_speed_percentage > 0)
+        {
+            updated.family_state.state = RoasterState::Active;
+        }
+        apply_command(updated);
+        ESP_LOGI(TAG, "Artisan PID line: heat=%u %% fan=%u %% setpoint=%.1f C",
+                 static_cast<unsigned>(updated.heat_percentage), static_cast<unsigned>(updated.fan_speed_percentage),
+                 pid_->setpoint());
+        return;
+    }
+
+    default:
+        return;
+    }
+}
+
+void HibeanBridge::apply_command(const RoasterCommand &command)
+{
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        commanded_ = command;
+    }
+    if (uart_.can_transmit())
+    {
+        uart_.send(MetricHandler::to_frame(command));
     }
 }
 

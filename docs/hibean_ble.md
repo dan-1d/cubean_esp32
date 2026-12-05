@@ -51,8 +51,14 @@ Commands (case-insensitive): `READ`, `CHAN`, `UNITS;<C|F>`, `OT1;<0-100>`
 
 The conversion mirrors `handleREAD()`, `handleCHAN()` and
 `parseAndExecuteCommands()` in `SkywalkerRoasterLab/Cubean/src/main.cpp`.
-PID commands are recognised for compatibility but not acted on (there is no PID
-layer in this firmware yet).
+
+PID commands are acted on by the `cubean_pid` component (attached to the bridge
+by the application): `PID;ON` enables automatic heater control, `PID;OFF`
+returns to manual with the heater off, `PID;SV;<n>` sets the setpoint and
+`PID;KP/<KI/KD>;<n>` retune the running controller. The Artisan form
+`PID:<heat>;<fan>;<setpoint>` applies heat and fan manually and stores the
+setpoint. `OT1`, `COOL`, `OFF` and `ESTOP` always take the heater back to manual
+control. See `docs/pid_control.md` for the algorithm, defaults and fail-safe.
 
 ## Configuration
 

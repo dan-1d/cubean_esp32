@@ -12,6 +12,7 @@ idf_component_register(
         cubean_metric_handler
         cubean_tc4_hibean
         cubean_ble_stream
+        cubean_pid
     PRIV_REQUIRES freertos log)
 
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_17)

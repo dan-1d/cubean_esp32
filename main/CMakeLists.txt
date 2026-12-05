@@ -15,4 +15,5 @@
 idf_component_register(SRCS "main.cpp" "cubean_uart_demo.cpp" "cubean_hibean_demo.cpp"
                        INCLUDE_DIRS "."
                        PRIV_REQUIRES cubean_uart_interface cubean_metric_handler
-                                     cubean_tc4_hibean cubean_ble_stream cubean_hibean_bridge)
+                                     cubean_tc4_hibean cubean_ble_stream cubean_hibean_bridge
+                                     cubean_pid)

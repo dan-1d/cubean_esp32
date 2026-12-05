@@ -61,7 +61,7 @@ QEMU_SDKCONFIG  ?= sdkconfig.qemu
 QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
 
 .PHONY: help image shell idf set-target configure compile build menuconfig \
-        flash monitor flash-monitor erase size clean fullclean fmt lint check-port \
+        flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid \
         qemu-configure qemu qemu-console qemu-menuconfig sim-qemu sim-qemu-run
 
 help: ## show this help
@@ -205,3 +205,10 @@ lint: ## run clang-tidy over the project (requires a build)
 	$(COMPOSE) run --rm idf bash -lc '\
 	  [ -f build/compile_commands.json ] || idf.py build >/dev/null && \
 	  idf.py clang-check'
+
+test-pid: ## build and run the cubean_pid host unit tests (no device needed)
+	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \
+	  -Icomponents/cubean_pid/include \
+	  components/cubean_pid/src/cubean_pid.cpp \
+	  components/cubean_pid/test_host/pid_tests.cpp \
+	  -o /tmp/cubean_pid_tests && /tmp/cubean_pid_tests'

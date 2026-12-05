@@ -29,6 +29,16 @@ The Cubean ESP32 System Controller supports the following protocols
 - TC4-style (HiBean) via Bluetooth LE
 - MQTT via Bluetooth LE software bridge
 
+## PID temperature control
+CuLink can hold a bean-temperature setpoint itself, so Artisan/HiBean PID
+commands work without an extra controller. The `cubean_pid` component runs a
+`PID_v1`-compatible loop (manual/automatic modes, retuning, anti-windup) on the
+decoded bean temperature and drives the heater. It starts in manual mode and
+fails safe (heater off, back to manual) when the roaster stops reporting, and it
+only runs in full-control mode. Defaults are compile-time values in
+`components/cubean_pid/include/cubean_pid_config.hpp` (no Kconfig menu); see
+`docs/pid_control.md`.
+
 ## Electrical Connections
 ESP32 connects to the Cubean UART interface using the ESP32 USB-C interface; however, it does not use the USB protocol and instead simply adapts the wires within the USB port: VBUS, GND, D+, and D-.
 D+ and D- are used as standard UART Rx or Tx signals.
@@ -211,7 +221,7 @@ The firmware is built with the ESP-IDF CMake build system (see the ESP-IDF "Get 
 - `main/CMakeLists.txt` — `idf_component_register(...)` for the `main` component.
 - `main/main.cpp` — application entry point (`app_main`).
 - `sdkconfig.defaults` — default configuration; pins `CONFIG_IDF_TARGET="esp32s3"` so no explicit target selection is needed.
-- `components/<name>/` — additional ESP-IDF components (UART link to HW Control, BLE stream, MQTT bridge, ...). They are discovered automatically and pulled into `main` via `PRIV_REQUIRES`.
+- `components/<name>/` — additional ESP-IDF components (UART link to HW Control, BLE stream, TC4/HiBean bridge, PID control, MQTT bridge, ...). They are discovered automatically and pulled into `main` via `PRIV_REQUIRES`.
 - `sdkconfig` and `build/` — generated, not committed.
 - `.clang-format` — code style used by `make fmt` (ESP-IDF C style: 4-space indent, braces on their own line, 120 columns).
 

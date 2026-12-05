@@ -21,6 +21,8 @@
 
 #include "cubean_ble_stream.hpp"
 #include "cubean_hibean_bridge.hpp"
+#include "cubean_pid.hpp"
+#include "cubean_pid_loop.hpp"
 #include "cubean_uart_interface.hpp"
 #include "esp_log.h"
 
@@ -31,6 +33,8 @@ const char *TAG = "cubean_hibean_app";
 std::unique_ptr<cubean::CubeanUartInterface> g_uart;
 std::unique_ptr<cubean::BleStream> g_ble;
 std::unique_ptr<cubean::HibeanBridge> g_bridge;
+std::unique_ptr<cubean::PidController> g_pid;
+std::unique_ptr<cubean::PidLoop> g_pid_loop;
 } // namespace
 
 extern "C" void cubean_hibean_demo_start(void)
@@ -82,6 +86,13 @@ extern "C" void cubean_hibean_demo_start(void)
     g_bridge = std::make_unique<cubean::HibeanBridge>(*g_uart, *g_ble, bridge_config);
     g_bridge->start();
 
+    // PID temperature control. The controller starts in manual mode, so the loop
+    // is inert until a client sends PID;ON. It reads the bridge's cached bean
+    // temperature and applies heat through the bridge's control frames.
+    g_pid = std::make_unique<cubean::PidController>();
+    g_bridge->attach_pid(g_pid.get());
+    g_pid_loop = std::make_unique<cubean::PidLoop>(*g_pid, *g_bridge, *g_bridge);
+
     // Start BLE before the UART: advertising must not depend on the roaster
     // link coming up (the UART bring-up can fail, e.g. a pin clash with the
     // USB-Serial/JTAG console on GPIO19/20).
@@ -92,9 +103,24 @@ extern "C" void cubean_hibean_demo_start(void)
         return;
     }
 
-    if (!g_uart->start(uart_config))
+    const bool uart_started = g_uart->start(uart_config);
+    if (!uart_started)
     {
         ESP_LOGW(TAG, "Cubean UART interface failed to start; BLE stays up but no roaster data will flow");
+    }
+
+    // Only run the control task when the ESP32 owns the TX line: in monitor-only
+    // mode the factory panel keeps control of the roaster.
+    if (uart_started && g_uart->can_transmit())
+    {
+        const cubean::PidConfig pid_config = g_pid->config();
+        g_pid_loop->start();
+        ESP_LOGI(TAG, "PID control ready (manual, Kp=%.2f Ki=%.2f Kd=%.2f, sample %u ms)", pid_config.kp, pid_config.ki,
+                 pid_config.kd, static_cast<unsigned>(pid_config.sample_time_ms));
+    }
+    else
+    {
+        ESP_LOGW(TAG, "PID control disabled: monitor-only mode has no transmit path");
     }
 
     ESP_LOGI(TAG, "HiBean/TC4 bridge started (BLE name \"%s\", MTU %u, mode %s%s)", ble_config.device_name,

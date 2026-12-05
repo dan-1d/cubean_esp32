@@ -21,6 +21,7 @@
 
 #include "cubean_ble_stream.hpp"
 #include "cubean_metric_handler.hpp"
+#include "cubean_pid.hpp"
 #include "cubean_uart_interface.hpp"
 #include "tc4_hibean_protocol.hpp"
 
@@ -41,7 +42,7 @@ struct HibeanBridgeConfig
     RoasterCommand initial_command{};
 };
 
-class HibeanBridge : public IFrameListener, public IBleEventListener
+class HibeanBridge : public IFrameListener, public IBleEventListener, public ITemperatureSource, public IHeatSink
 {
   public:
     HibeanBridge(CubeanUartInterface &uart, BleStream &ble, const HibeanBridgeConfig &config);
@@ -51,6 +52,10 @@ class HibeanBridge : public IFrameListener, public IBleEventListener
     // start the optional status stream task.
     bool start();
     void stop();
+
+    // Attach (or detach, with nullptr) the PID controller that handles the
+    // PID commands. Without one the commands are logged and ignored.
+    void attach_pid(PidController *pid);
 
     // IFrameListener (UART RX task): decode and cache the latest reading.
     void on_roaster_frame(const RoasterToControllerFrame &frame) override;
@@ -62,8 +67,17 @@ class HibeanBridge : public IFrameListener, public IBleEventListener
     void on_connect() override;
     void on_disconnect() override;
 
+    // ITemperatureSource: latest bean temperature, or false when it is stale.
+    bool read_celsius(float &out) override;
+
+    // IHeatSink: heater output from the PID loop.
+    void set_heat_percent(std::uint8_t percent) override;
+    std::uint8_t heat_percent() const override;
+
   private:
     void handle_line(std::string_view line);
+    void handle_pid_command(const Tc4Command &command);
+    void apply_command(const RoasterCommand &command);
     void publish_status();
 
     RoasterMetrics latest_metrics() const;
@@ -77,10 +91,12 @@ class HibeanBridge : public IFrameListener, public IBleEventListener
     BleStream &ble_;
     HibeanBridgeConfig config_;
     MetricHandler handler_;
+    PidController *pid_ = nullptr;
 
     mutable std::mutex state_mutex_;
     RoasterMetrics latest_{};
     bool have_latest_ = false;
+    std::uint32_t latest_rx_ms_ = 0;
     RoasterCommand commanded_{};
     TemperatureUnit unit_ = TemperatureUnit::Celsius;
 
