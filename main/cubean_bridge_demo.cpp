@@ -4,7 +4,7 @@
  * Compiled when CONFIG_CUBEAN_BLE_ENABLE and/or CONFIG_CUBEAN_USB_SERIAL_ENABLE
  * is set. It builds a single Cubean UART interface (the roaster), the BLE Nordic
  * UART Service stream and/or the direct USB-Serial/JTAG stream, and one
- * HibeanBridge attached to both transports. The bridge registers its listener on
+ * Tc4Bridge attached to both transports. The bridge registers its listener on
  * the shared UART and on every transport first, so no frame or command is missed
  * during bring-up.
  *
@@ -20,7 +20,7 @@
 #include <memory>
 
 #include "cubean_ble_stream.hpp"
-#include "cubean_hibean_bridge.hpp"
+#include "cubean_tc4_bridge.hpp"
 #include "cubean_pid.hpp"
 #include "cubean_pid_loop.hpp"
 #include "cubean_uart_interface.hpp"
@@ -38,7 +38,7 @@ std::unique_ptr<cubean::BleStream> g_ble;
 #if CONFIG_CUBEAN_USB_SERIAL_ENABLE
 std::unique_ptr<cubean::UsbSerialStream> g_usb;
 #endif
-std::unique_ptr<cubean::HibeanBridge> g_bridge;
+std::unique_ptr<cubean::Tc4Bridge> g_bridge;
 std::unique_ptr<cubean::PidController> g_pid;
 std::unique_ptr<cubean::PidLoop> g_pid_loop;
 } // namespace
@@ -109,7 +109,7 @@ extern "C" void cubean_bridge_demo_start(void)
         return;
     }
 
-    cubean::HibeanBridgeConfig bridge_config;
+    cubean::Tc4BridgeConfig bridge_config;
 #if defined(CONFIG_CUBEAN_BLE_DUMMY_SOURCE)
     // Push a status line periodically (no READ needed) and decode the synthetic
     // raw ramp with the HIGH curve for a smooth 80..260 C profile.
@@ -124,7 +124,7 @@ extern "C" void cubean_bridge_demo_start(void)
     bridge_config.initial_command.family_state.family = cubean::RoasterFamily::Low;
     bridge_config.initial_command.family_state.state = cubean::RoasterState::Idle;
 
-    g_bridge = std::make_unique<cubean::HibeanBridge>(*g_uart, *first, bridge_config);
+    g_bridge = std::make_unique<cubean::Tc4Bridge>(*g_uart, *first, bridge_config);
     if (g_ble && first != g_ble.get())
     {
         g_bridge->attach_transport(*g_ble);

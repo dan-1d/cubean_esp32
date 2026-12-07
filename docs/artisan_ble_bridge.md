@@ -9,14 +9,14 @@ over BLE **Nordic UART Service (NUS)**, as a **serial port** that
  ┌────────────────┐   BLE NUS      ┌──────────────────────────┐        ┌───────────────┐
  │ TC4/HiBean     │  TX (notify)   │  bleak client            │  PTY / │  TC4 device   │
  │ bridge         │ ─────────────► │  (NUS chunk reassembly)  │  COM   │  (serial)     │
- │ (tc4_hibean)   │  RX (write)    │  line buffering          │ ◄────► │               │
+ │ (tc4_protocol)   │  RX (write)    │  line buffering          │ ◄────► │               │
  └────────────────┘ ◄───────────── └──────────────────────────┘        └───────────────┘
 ```
 
 ## Why it is only a transport bridge
 
 The firmware already speaks the Artisan TC4 ASCII dialect
-(`components/cubean_tc4_hibean/src/tc4_hibean_protocol.cpp`):
+(`components/cubean_tc4_protocol/src/tc4_protocol.cpp`):
 
 | Direction | Payload |
 |---|---|

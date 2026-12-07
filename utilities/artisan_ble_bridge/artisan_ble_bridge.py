@@ -10,7 +10,7 @@ transport bridge, not a re-encoder:
     Artisan serial ("READ\\n", "OT1;50\\n", ...)      -> BLE NUS RX (write)
 
 Protocol references:
-  * components/cubean_tc4_hibean/include/tc4_hibean_protocol.hpp (this repo)
+  * components/cubean_tc4_protocol/include/tc4_protocol.hpp (this repo)
   * TC4-shield .../aArtisan/commands.txt (the Artisan TC4 command grammar)
 
 Serial endpoints:
@@ -58,7 +58,7 @@ RECONNECT_DELAY_S = 3.0
 READ_TIMEOUT_S = 0.2
 MAX_COMMAND_LINE = 512
 
-# Dummy-mode replies (mirror tc4_hibean_protocol.cpp).
+# Dummy-mode replies (mirror tc4_protocol.cpp).
 DUMMY_TEMP_C = 25.0
 DUMMY_CHANNELS = b"# Active channels set to 2100\r\n"
 

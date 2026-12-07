@@ -8,26 +8,26 @@ implements that path with three components layered on top of the existing
 | Component | Responsibility |
 |---|---|
 | `cubean_ble_stream` | BLE configuration and the NUS GATT server; sends notifications |
-| `cubean_tc4_hibean` | Converts captured UART metrics to/from TC4/HiBean ASCII |
-| `cubean_hibean_bridge` | Wires the UART, metric handler, codec and BLE stream together |
+| `cubean_tc4_protocol` | Converts captured UART metrics to/from TC4/HiBean ASCII |
+| `cubean_tc4_bridge` | Wires the UART, metric handler, codec and BLE stream together |
 
 ```
  UART0 RX (GPIO44) ──► cubean_uart_interface ──► cubean_metric_handler ─► RoasterMetrics
                                                                      │
-                                     cubean_tc4_hibean::format_status│
+                                     cubean_tc4_protocol::format_status│
                                                                      ▼
  HiBean ◄── NUS TX notify ◄── cubean_ble_stream::notify("0,ET,BT,heat,fan\r\n")
    │
-   └──► NUS RX write ──► cubean_tc4_hibean::parse_command ──► RoasterCommand
+   └──► NUS RX write ──► cubean_tc4_protocol::parse_command ──► RoasterCommand
                                                             └──► uart.send()
 ```
 
-`main/cubean_hibean_demo.cpp` performs the bring-up (guarded by
+`main/cubean_bridge_demo.cpp` performs the bring-up (guarded by
 `CONFIG_CUBEAN_BLE_ENABLE`).
 
 The same bridge and TC4 codec also drive a **direct USB** path to a host
 computer: `cubean_usb_serial_stream` implements the same `ITc4Transport`
-interface over the ESP32-S3 native USB-Serial/JTAG peripheral (`main/cubean_usb_tc4_demo.cpp`,
+interface over the ESP32-S3 native USB-Serial/JTAG peripheral (`main/cubean_bridge_demo.cpp`,
 `docs/usb_serial_artisan.md`). Only the transport differs; the TC4/HiBean ASCII
 handling is shared.
 
@@ -111,7 +111,7 @@ so the BLE component compiles a null stream there and the firmware still links.
 - `make build` — hardware tree (NimBLE backend) compiles and links.
 - `make qemu-configure` + `cmake --build build-qemu` — emulated tree (null stream)
   compiles and links.
-- Host-side: `cubean_tc4_hibean` is pure C++ and its status/command codec can be
+- Host-side: `cubean_tc4_protocol` is pure C++ and its status/command codec can be
   compiled and asserted with a normal C++17 compiler (no ESP-IDF required).
 - On hardware, connect with nRF Connect or HiBean to `CUBEAN_ESP32`, subscribe to
   the TX characteristic, write `READ` to RX and observe `0,...,...\r\n` on TX.

@@ -12,7 +12,7 @@ The component has two layers:
 | `PidController` — the algorithm | `include/cubean_pid.hpp`, `src/cubean_pid.cpp` | none (pure C++17, host-testable) |
 | `PidLoop` — the FreeRTOS control task | `include/cubean_pid_loop.hpp`, `src/cubean_pid_loop.cpp` | `freertos`, `log` |
 
-`PidLoop` talks to the plant through two interfaces that `HibeanBridge`
+`PidLoop` talks to the plant through two interfaces that `Tc4Bridge`
 implements:
 
 ```cpp
@@ -75,7 +75,7 @@ The heater therefore never keeps running on a frozen or implausible reading.
 
 ## Commands
 
-Handled by `HibeanBridge::handle_pid_command()` (see `docs/hibean_ble.md` for the
+Handled by `Tc4Bridge::handle_pid_command()` (see `docs/hibean_ble.md` for the
 ASCII forms):
 
 | Command | Effect |

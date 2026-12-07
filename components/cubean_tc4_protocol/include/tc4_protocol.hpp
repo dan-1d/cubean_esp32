@@ -1,9 +1,10 @@
 /*
- * TC4/HiBean ASCII protocol codec.
+ * TC4 ASCII protocol codec (HiBean over BLE, Artisan over USB-Serial).
  *
- * HiBean (and Artisan in TC4 mode) talk to the roaster over a Nordic UART
- * Service using a small line-oriented ASCII dialect. The field order follows the
- * TC4 channel convention that both hosts apply to the READ reply:
+ * HiBean (over a Nordic UART Service) and Artisan (in TC4 mode, over either
+ * BLE or a direct USB-Serial link) talk to the roaster using a small
+ * line-oriented ASCII dialect. The field order follows the TC4 channel
+ * convention that both hosts apply to the READ reply:
  *
  *   status   : "0,<ET>,<BT>,<heat>,<fan>\r\n"   (ET is -1.0: no ET probe)
  *   channels : "# Active channels set to 2100\r\n"  (channel 1 = ET, 2 = BT)
@@ -11,8 +12,7 @@
  *              COOL;<x>, OFF, ESTOP, UNITS;<C|F>, PID:... and PID;<...>
  *
  * The temperature is the third comma field (TC4 channel 2 = BT); the second
- * field is ET (channel 1). Putting BT in the second field makes HiBean show the
- * bean temperature as ET and 0 as BT. Artisan parses the same positions
+ * field is ET (channel 1). Artisan parses the same positions
  * (res[1] = ET, res[2] = BT) with its default ET Channel = 1 / BT Channel = 2.
  * Drum and cooling are not carried on the status line; HiBean reports them over
  * a separate JSON/WebSocket status API.

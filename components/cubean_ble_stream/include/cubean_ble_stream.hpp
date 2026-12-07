@@ -23,7 +23,7 @@ namespace cubean
  * Receives NUS traffic. Callbacks run in the component's dispatch/notify task,
  * so implementations may format strings but must not block for long.
  *
- * It is an ITc4TransportListener so the same bridge (cubean_hibean_bridge) can
+ * It is an ITc4TransportListener so the same bridge (cubean_tc4_bridge) can
  * serve both this BLE transport and the direct USB-Serial transport; BLE merely
  * adds the subscription-state callback.
  */

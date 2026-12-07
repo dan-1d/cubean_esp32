@@ -4,7 +4,7 @@
  * Exposes the ESP32-S3's native USB-Serial/JTAG peripheral as a bidirectional
  * TC4/HiBean byte transport: Artisan Scope (TC4 mode) opens the host serial port
  * (/dev/ttyACM0 / COMx) and exchanges the same ASCII lines HiBean uses over BLE.
- * It implements ITc4Transport, so cubean_hibean_bridge drives it unchanged.
+ * It implements ITc4Transport, so cubean_tc4_bridge drives it unchanged.
  *
  * On a target without the USB-Serial/JTAG peripheral create() returns nullptr,
  * mirroring the BLE stream's null factory. (The ESP32-S3 always has it, so under

@@ -215,9 +215,9 @@ test-pid: ## build and run the cubean_pid host unit tests (no device needed)
 
 test-tc4: ## build and run the TC4/HiBean codec host unit tests (no device needed)
 	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \
-	  -Icomponents/cubean_tc4_hibean/include \
+	  -Icomponents/cubean_tc4_protocol/include \
 	  -Icomponents/cubean_metric_handler/include \
 	  -Icomponents/cubean_uart_interface/include \
-	  components/cubean_tc4_hibean/src/tc4_hibean_protocol.cpp \
-	  components/cubean_tc4_hibean/test_host/tc4_tests.cpp \
+	  components/cubean_tc4_protocol/src/tc4_protocol.cpp \
+	  components/cubean_tc4_protocol/test_host/tc4_tests.cpp \
 	  -o /tmp/cubean_tc4_tests && /tmp/cubean_tc4_tests'

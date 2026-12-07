@@ -1,16 +1,16 @@
-# Cubean TC4/HiBean bridge component.
+# Cubean TC4 bridge component (HiBean over BLE, Artisan over USB-Serial).
 #
 # Connects the UART interface (cubean_uart_interface), unit conversion
-# (cubean_metric_handler), the TC4/HiBean ASCII codec (cubean_tc4_hibean) and the
-# Nordic UART Service transport (cubean_ble_stream).
+# (cubean_metric_handler), the TC4 ASCII codec (cubean_tc4_protocol) and a
+# transport (cubean_ble_stream or cubean_usb_serial_stream).
 idf_component_register(
     SRCS
-        "src/cubean_hibean_bridge.cpp"
+        "src/cubean_tc4_bridge.cpp"
     INCLUDE_DIRS "include"
     REQUIRES
         cubean_uart_interface
         cubean_metric_handler
-        cubean_tc4_hibean
+        cubean_tc4_protocol
         cubean_ble_stream
         cubean_pid
     PRIV_REQUIRES freertos log)

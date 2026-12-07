@@ -1,7 +1,7 @@
 /*
  * TC4/HiBean bridge implementation.
  */
-#include "cubean_hibean_bridge.hpp"
+#include "cubean_tc4_bridge.hpp"
 
 #include <string>
 
@@ -13,7 +13,7 @@ namespace cubean
 {
 namespace
 {
-const char *TAG = "cubean_hibean";
+const char *TAG = "cubean_tc4";
 
 std::uint32_t now_ms()
 {
@@ -34,7 +34,7 @@ std::uint8_t clamp_percent(double value)
 }
 } // namespace
 
-HibeanBridge::HibeanBridge(CubeanUartInterface &uart, ITc4Transport &transport, const HibeanBridgeConfig &config)
+Tc4Bridge::Tc4Bridge(CubeanUartInterface &uart, ITc4Transport &transport, const Tc4BridgeConfig &config)
     : uart_(uart), config_(config), handler_(config.curve)
 {
     attach_transport(transport);
@@ -42,7 +42,7 @@ HibeanBridge::HibeanBridge(CubeanUartInterface &uart, ITc4Transport &transport, 
     unit_ = config_.unit;
 }
 
-void HibeanBridge::attach_transport(ITc4Transport &transport)
+void Tc4Bridge::attach_transport(ITc4Transport &transport)
 {
     for (ITc4Transport *existing : transports_)
     {
@@ -58,12 +58,12 @@ void HibeanBridge::attach_transport(ITc4Transport &transport)
     }
 }
 
-HibeanBridge::~HibeanBridge()
+Tc4Bridge::~Tc4Bridge()
 {
     stop();
 }
 
-bool HibeanBridge::start()
+bool Tc4Bridge::start()
 {
     if (running_)
     {
@@ -86,7 +86,7 @@ bool HibeanBridge::start()
     if (config_.stream_status && config_.stream_interval_ms > 0)
     {
         TaskHandle_t handle = nullptr;
-        if (xTaskCreate(stream_task_entry, "cubean_hibean", 4096, this, 4, &handle) != pdPASS)
+        if (xTaskCreate(stream_task_entry, "cubean_tc4", 4096, this, 4, &handle) != pdPASS)
         {
             ESP_LOGE(TAG, "failed to create status stream task");
         }
@@ -98,7 +98,7 @@ bool HibeanBridge::start()
     return true;
 }
 
-void HibeanBridge::stop()
+void Tc4Bridge::stop()
 {
     running_ = false;
     if (stream_task_ != nullptr)
@@ -114,19 +114,19 @@ void HibeanBridge::stop()
     uart_.set_listener(nullptr);
 }
 
-RoasterMetrics HibeanBridge::latest_metrics() const
+RoasterMetrics Tc4Bridge::latest_metrics() const
 {
     std::lock_guard<std::mutex> lock(state_mutex_);
     return latest_;
 }
 
-RoasterCommand HibeanBridge::snapshot_command() const
+RoasterCommand Tc4Bridge::snapshot_command() const
 {
     std::lock_guard<std::mutex> lock(state_mutex_);
     return commanded_;
 }
 
-bool HibeanBridge::snapshot_panel_command(RoasterCommand &out) const
+bool Tc4Bridge::snapshot_panel_command(RoasterCommand &out) const
 {
     std::lock_guard<std::mutex> lock(state_mutex_);
     if (!have_panel_command_)
@@ -137,13 +137,13 @@ bool HibeanBridge::snapshot_panel_command(RoasterCommand &out) const
     return true;
 }
 
-TemperatureUnit HibeanBridge::snapshot_unit() const
+TemperatureUnit Tc4Bridge::snapshot_unit() const
 {
     std::lock_guard<std::mutex> lock(state_mutex_);
     return unit_;
 }
 
-void HibeanBridge::on_roaster_frame(const RoasterToControllerFrame &frame)
+void Tc4Bridge::on_roaster_frame(const RoasterToControllerFrame &frame)
 {
     const RoasterMetrics metrics = handler_.to_metrics(frame);
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -152,12 +152,12 @@ void HibeanBridge::on_roaster_frame(const RoasterToControllerFrame &frame)
     latest_rx_ms_ = now_ms();
 }
 
-void HibeanBridge::attach_pid(PidController *pid)
+void Tc4Bridge::attach_pid(PidController *pid)
 {
     pid_ = pid;
 }
 
-bool HibeanBridge::read_celsius(float &out)
+bool Tc4Bridge::read_celsius(float &out)
 {
     std::lock_guard<std::mutex> lock(state_mutex_);
     if (!have_latest_)
@@ -172,7 +172,7 @@ bool HibeanBridge::read_celsius(float &out)
     return true;
 }
 
-void HibeanBridge::set_heat_percent(std::uint8_t percent)
+void Tc4Bridge::set_heat_percent(std::uint8_t percent)
 {
     RoasterCommand command;
     {
@@ -191,13 +191,13 @@ void HibeanBridge::set_heat_percent(std::uint8_t percent)
     ESP_LOGD(TAG, "PID applied heat=%u %%", static_cast<unsigned>(percent));
 }
 
-std::uint8_t HibeanBridge::heat_percent() const
+std::uint8_t Tc4Bridge::heat_percent() const
 {
     std::lock_guard<std::mutex> lock(state_mutex_);
     return commanded_.heat_percentage;
 }
 
-void HibeanBridge::on_control_frame(const ControllerToRoasterFrame &frame)
+void Tc4Bridge::on_control_frame(const ControllerToRoasterFrame &frame)
 {
     // Monitor-only tap of the factory panel's control frame. Cache it so the
     // status line can echo the panel's real heat/fan, and keep the drum/mode,
@@ -214,7 +214,7 @@ void HibeanBridge::on_control_frame(const ControllerToRoasterFrame &frame)
              static_cast<unsigned>(frame.state));
 }
 
-void HibeanBridge::on_command(const std::uint8_t *data, std::size_t len)
+void Tc4Bridge::on_command(const std::uint8_t *data, std::size_t len)
 {
     if (data == nullptr || len == 0)
     {
@@ -236,7 +236,7 @@ void HibeanBridge::on_command(const std::uint8_t *data, std::size_t len)
     }
 }
 
-void HibeanBridge::handle_line(std::string_view line)
+void Tc4Bridge::handle_line(std::string_view line)
 {
     const std::optional<Tc4Command> parsed = parse_command(line);
     if (!parsed.has_value())
@@ -313,7 +313,7 @@ void HibeanBridge::handle_line(std::string_view line)
     }
 }
 
-void HibeanBridge::handle_pid_command(const Tc4Command &command)
+void Tc4Bridge::handle_pid_command(const Tc4Command &command)
 {
     if (pid_ == nullptr)
     {
@@ -398,7 +398,7 @@ void HibeanBridge::handle_pid_command(const Tc4Command &command)
     }
 }
 
-void HibeanBridge::apply_command(const RoasterCommand &command)
+void Tc4Bridge::apply_command(const RoasterCommand &command)
 {
     {
         std::lock_guard<std::mutex> lock(state_mutex_);
@@ -410,7 +410,7 @@ void HibeanBridge::apply_command(const RoasterCommand &command)
     }
 }
 
-void HibeanBridge::publish_status(bool unsolicited)
+void Tc4Bridge::publish_status(bool unsolicited)
 {
     const RoasterMetrics metrics = latest_metrics();
     RoasterCommand commanded = snapshot_command();
@@ -429,7 +429,7 @@ void HibeanBridge::publish_status(bool unsolicited)
     broadcast(format_status(metrics, commanded, unit), unsolicited);
 }
 
-void HibeanBridge::broadcast(const std::string &line, bool unsolicited)
+void Tc4Bridge::broadcast(const std::string &line, bool unsolicited)
 {
     if (line.empty())
     {
@@ -452,7 +452,7 @@ void HibeanBridge::broadcast(const std::string &line, bool unsolicited)
     }
 }
 
-bool HibeanBridge::any_transport_ready() const
+bool Tc4Bridge::any_transport_ready() const
 {
     for (ITc4Transport *transport : transports_)
     {
@@ -464,7 +464,7 @@ bool HibeanBridge::any_transport_ready() const
     return false;
 }
 
-void HibeanBridge::on_subscribe(bool subscribed)
+void Tc4Bridge::on_subscribe(bool subscribed)
 {
     ESP_LOGI(TAG, "HiBean %s", subscribed ? "subscribed" : "unsubscribed");
     if (subscribed)
@@ -473,22 +473,22 @@ void HibeanBridge::on_subscribe(bool subscribed)
     }
 }
 
-void HibeanBridge::on_connect()
+void Tc4Bridge::on_connect()
 {
     ESP_LOGI(TAG, "HiBean client connected");
 }
 
-void HibeanBridge::on_disconnect()
+void Tc4Bridge::on_disconnect()
 {
     ESP_LOGI(TAG, "HiBean client disconnected");
 }
 
-void HibeanBridge::stream_task_entry(void *arg)
+void Tc4Bridge::stream_task_entry(void *arg)
 {
-    static_cast<HibeanBridge *>(arg)->stream_loop();
+    static_cast<Tc4Bridge *>(arg)->stream_loop();
 }
 
-void HibeanBridge::stream_loop()
+void Tc4Bridge::stream_loop()
 {
     while (running_)
     {

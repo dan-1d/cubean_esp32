@@ -370,10 +370,10 @@ native **USB-Serial/JTAG** port (GPIO19/20, the connector pins that enumerate as
 `/dev/ttyACM0` / a COM port). Artisan Scope opens that port in **TC4 mode** and
 talks to the roaster through the ESP32 with no Python bridge and no BLE. The
 `cubean_usb_serial_stream` component owns the USB pipe and reuses the same
-`cubean_hibean_bridge` / `cubean_tc4_hibean` code as the BLE path.
+`cubean_tc4_bridge` / `cubean_tc4_protocol` code as the BLE path.
 
 ```
-Artisan (TC4, serial) ──USB──► ESP32-S3 USB-Serial/JTAG ──► HibeanBridge
+Artisan (TC4, serial) ──USB──► ESP32-S3 USB-Serial/JTAG ──► Tc4Bridge
                                                               │
                                     cubean_uart_interface (UART0) ──► roaster HW Control
 ```

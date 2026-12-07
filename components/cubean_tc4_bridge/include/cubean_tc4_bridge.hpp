@@ -1,10 +1,10 @@
 /*
- * TC4/HiBean bridge.
+ * TC4 bridge (shared by HiBean over BLE and Artisan over USB-Serial).
  *
  * Wires the three pieces together:
  *   - cubean_uart_interface  : roaster RX/TX frames
  *   - cubean_metric_handler  : frame <-> engineering units
- *   - cubean_tc4_hibean      : engineering units <-> TC4/HiBean ASCII
+ *   - cubean_tc4_protocol      : engineering units <-> TC4/HiBean ASCII
  *   - an ITc4Transport        : Nordic UART Service (cubean_ble_stream) or
  *                               direct USB-Serial/JTAG (cubean_usb_serial_stream)
  *
@@ -26,13 +26,13 @@
 #include "cubean_metric_handler.hpp"
 #include "cubean_pid.hpp"
 #include "cubean_uart_interface.hpp"
-#include "tc4_hibean_protocol.hpp"
+#include "tc4_protocol.hpp"
 #include "tc4_transport.hpp"
 
 namespace cubean
 {
 
-struct HibeanBridgeConfig
+struct Tc4BridgeConfig
 {
     // false: strictly polled (HiBean writes READ). true: also push every
     // stream_interval_ms (the reference firmware's telemetry cadence).
@@ -46,11 +46,11 @@ struct HibeanBridgeConfig
     RoasterCommand initial_command{};
 };
 
-class HibeanBridge : public IFrameListener, public IBleEventListener, public ITemperatureSource, public IHeatSink
+class Tc4Bridge : public IFrameListener, public IBleEventListener, public ITemperatureSource, public IHeatSink
 {
   public:
-    HibeanBridge(CubeanUartInterface &uart, ITc4Transport &transport, const HibeanBridgeConfig &config);
-    ~HibeanBridge() override;
+    Tc4Bridge(CubeanUartInterface &uart, ITc4Transport &transport, const Tc4BridgeConfig &config);
+    ~Tc4Bridge() override;
 
     // Register listeners (must be called before uart.start() and any transport
     // start()) and start the optional status stream task.
@@ -106,7 +106,7 @@ class HibeanBridge : public IFrameListener, public IBleEventListener, public ITe
 
     CubeanUartInterface &uart_;
     std::vector<ITc4Transport *> transports_;
-    HibeanBridgeConfig config_;
+    Tc4BridgeConfig config_;
     MetricHandler handler_;
     PidController *pid_ = nullptr;
 

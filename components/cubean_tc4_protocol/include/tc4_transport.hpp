@@ -5,9 +5,9 @@
  * care whether the ASCII bytes travel over a BLE Nordic UART Service (HiBean)
  * or over a direct USB-Serial/JTAG pipe to a host computer (Artisan). Both
  * transports implement ITc4Transport and feed ITc4TransportListener, so the
- * same bridge code (cubean_hibean_bridge) serves both.
+ * same bridge code (cubean_tc4_bridge) serves both.
  *
- * Pure C++ (no ESP-IDF headers): the concrete transports live in
+ * The concrete transports live in
  * cubean_ble_stream and cubean_usb_serial_stream.
  */
 #pragma once

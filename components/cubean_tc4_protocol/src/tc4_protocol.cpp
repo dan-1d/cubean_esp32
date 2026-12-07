@@ -1,5 +1,5 @@
 /*
- * TC4/HiBean ASCII protocol codec implementation.
+ * TC4 ASCII protocol codec implementation.
  *
  * Strings and command grammar follow the TC4 channel convention used by both
  * HiBean and Artisan's ARDUINOTC4 meter:
@@ -12,7 +12,7 @@
  * Drum and cooling are command-only on the wire; HiBean reports them over a
  * separate JSON/WebSocket API, not on the READ status line.
  */
-#include "tc4_hibean_protocol.hpp"
+#include "tc4_protocol.hpp"
 
 #include <cctype>
 #include <cstdio>

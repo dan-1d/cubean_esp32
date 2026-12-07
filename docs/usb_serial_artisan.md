@@ -14,7 +14,7 @@ BLE host (HiBean) share the same data and command state.
         │ USB-Serial/JTAG (GPIO19/20, native USB)                │ UART0, 8N1 9600
         ▼                                                        │ GPIO43 TX / GPIO44 RX
  ┌──────────────────────────────── cubean_esp32 ───────────────────────────────┐
- │ cubean_usb_serial_stream   cubean_hibean_bridge   cubean_uart_interface        │
+ │ cubean_usb_serial_stream   cubean_tc4_bridge   cubean_uart_interface        │
  │  TC4 bytes  ◄────────────► (parse/format TC4) ◄────────► Cubean 11-byte frames │
  └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -50,7 +50,7 @@ divider described in the top-level `README.md`.
 
 ## TC4 ASCII on the wire
 
-Identical to the BLE path (both use `components/cubean_tc4_hibean`):
+Identical to the BLE path (both use `components/cubean_tc4_protocol`):
 
 | Direction | Data |
 |---|---|
@@ -157,7 +157,7 @@ link); Artisan's "115200 8N1" setting is harmless.
 | Runs simultaneously | yes — one bridge, one roaster link | yes |
 | Log console | UART0 | UART0 (the USB-Serial/JTAG port carries TC4) |
 
-Both transports are attached to a single `HibeanBridge`, so commands from either
+Both transports are attached to a single `Tc4Bridge`, so commands from either
 host drive the same roaster and both see one consistent `commanded_` state. The
 default dummy-source build feeds both the same synthetic profile.
 

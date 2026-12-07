@@ -6,6 +6,6 @@
 idf_component_register(
     SRCS "src/cubean_usb_serial_stream.cpp"
     INCLUDE_DIRS "include"
-    REQUIRES esp_driver_usb_serial_jtag cubean_tc4_hibean freertos log)
+    REQUIRES esp_driver_usb_serial_jtag cubean_tc4_protocol freertos log)
 
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_17)

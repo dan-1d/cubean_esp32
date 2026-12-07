@@ -1,11 +1,12 @@
-# TC4/HiBean ASCII protocol codec component.
+# TC4 ASCII protocol codec component (HiBean over BLE, Artisan over USB-Serial).
 #
 # Pure C++ (no ESP-IDF headers): converts cubean_metric_handler structs to the
-# TC4/HiBean status/channel strings that HiBean and Artisan (TC4 mode) expect,
-# and parses their inbound ASCII commands back into RoasterCommand objects.
+# TC4 status/channel strings that HiBean and Artisan (TC4 mode) expect over
+# either transport, and parses their inbound ASCII commands back into
+# RoasterCommand objects.
 idf_component_register(
     SRCS
-        "src/tc4_hibean_protocol.cpp"
+        "src/tc4_protocol.cpp"
     INCLUDE_DIRS "include"
     REQUIRES cubean_metric_handler)
 

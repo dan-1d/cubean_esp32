@@ -13,7 +13,7 @@
 #include <string>
 
 #include "cubean_metrics.hpp"
-#include "tc4_hibean_protocol.hpp"
+#include "tc4_protocol.hpp"
 
 namespace
 {
