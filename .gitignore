@@ -21,3 +21,8 @@ sdkconfig.ble-demo.old
 .vscode/
 .idea/
 .DS_Store
+
+# Production build tree / generated config
+build-production/
+sdkconfig.production
+sdkconfig.production.old

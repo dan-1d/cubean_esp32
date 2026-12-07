@@ -210,6 +210,44 @@ messages are decoded by the firmware, but stack-address symbolication needs the
 `xtensa-esp32s3-elf` toolchain, which the small flasher image does not ship.
 
 
+## Production build (real UART, no demo)
+
+The default `make build` / `sdkconfig.defaults` is the **demo** configuration:
+`CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` serves a synthetic bean-temperature profile
+over BLE/USB and never touches the roaster UART. For a real deployment use the
+production target, which builds a separate tree (`build-production/`,
+`sdkconfig.production`) from `sdkconfig.defaults` + `sdkconfig.production.defaults`
+and:
+
+- disables the dummy/mock source (`CONFIG_CUBEAN_BLE_DUMMY_SOURCE` off) so the
+  TC4 bridge reads the **real roaster UART0** (GPIO43/44);
+- keeps **monitor-only** mode (`CONFIG_CUBEAN_UART_MODE_MONITOR=y`) — the factory
+  panel still owns the roaster; the ESP32 taps UART0 (roaster status) and UART1
+  (panel commands) and forwards decoded status to the hosts;
+- keeps both host transports on: BLE NUS (HiBean) and direct USB-Serial/JTAG
+  (Artisan);
+- disables the serial console (`CONFIG_ESP_CONSOLE_NONE`), because UART0 and the
+  USB-Serial/JTAG port are both carrying data links.
+
+```sh
+make production            # configure + build build-production/
+make prod-flash            # build + flash the production image (PORT=... to override)
+make prod-menuconfig       # adjust the production config interactively
+```
+
+The QEMU "simulator" flow (`make sim-qemu`, `utilities/cubean_simulator.py`) is a
+development-only path and is never part of a hardware flash, so nothing needs to
+be disabled for it.
+
+To produce the same tree by hand:
+
+```sh
+cmake -B build-production -G Ninja -DIDF_TARGET=esp32s3 \
+  -DSDKCONFIG=sdkconfig.production \
+  -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production.defaults"
+idf.py -B build-production build
+```
+
 ## BLE bring-up without the roaster (dummy mode)
 
 If a BLE scanner does not see the device, isolate Bluetooth from the roaster

@@ -34,11 +34,14 @@ FLASH_BAUD   ?= 460800
 MONITOR_BAUD ?= 115200
 HOST_UID     ?= $(shell id -u)
 HOST_GID     ?= $(shell id -g)
+# Build tree / sdkconfig the flash and monitor services operate on. The
+# production targets override this; build/ stays the default demo tree.
+BUILD_DIR    ?= build
 
 # Forward the port (compose maps ${PORT}), the device gid, the host user and the
 # engine choice to the flash service.
 DEVICE_ENV = PORT=$(PORT) DEVICE_GID=$(DEVICE_GID) DOCKER_CONTEXT=$(DEVICE_CONTEXT) \
-             HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID)
+             HOST_UID=$(HOST_UID) HOST_GID=$(HOST_GID) BUILD_DIR=$(BUILD_DIR)
 
 # Run a command in the flash container. The esptool/monitor invocations mirror
 # what `idf.py flash` / `idf.py monitor` execute (see build/build.ninja).
@@ -60,9 +63,18 @@ QEMU_BUILD      ?= build-qemu
 QEMU_SDKCONFIG  ?= sdkconfig.qemu
 QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
 
+# Production build (see sdkconfig.production.defaults): the real roaster UART in
+# monitor-only mode forwarded to BLE (HiBean) + USB-Serial (Artisan), console
+# off, no demo/mock source. Its own build tree keeps build/ (demo) and
+# build-qemu/ untouched.
+PROD_BUILD      ?= build-production
+PROD_SDKCONFIG  ?= sdkconfig.production
+PROD_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.production.defaults
+
 .PHONY: help image shell idf set-target configure compile build menuconfig \
         flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid test-tc4 \
-        qemu-configure qemu qemu-console qemu-menuconfig sim-qemu sim-qemu-run
+        qemu-configure qemu qemu-console qemu-menuconfig sim-qemu sim-qemu-run \
+        prod-configure production prod-menuconfig prod-flash
 
 help: ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -147,6 +159,25 @@ qemu-console: qemu-configure ## build and run QEMU's own stdio console (exit: Ct
 
 qemu-menuconfig: qemu-configure ## configure the QEMU build (sdkconfig.qemu)
 	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) menuconfig
+
+prod-configure: ## configure the production build tree (real UART, console off)
+	$(COMPOSE) run --rm idf cmake -B $(PROD_BUILD) -G Ninja \
+	  -DIDF_TARGET=$(TARGET) \
+	  -DSDKCONFIG=$(PROD_SDKCONFIG) \
+	  -DSDKCONFIG_DEFAULTS="$(PROD_SDKCONFIG_DEFAULTS)"
+
+production: prod-configure ## build the production firmware (monitor-only UART -> BLE/USB)
+	$(COMPOSE) run --rm idf idf.py -B $(PROD_BUILD) build
+
+prod-menuconfig: prod-configure ## menuconfig for the production build (sdkconfig.production)
+	$(COMPOSE) run --rm idf idf.py -B $(PROD_BUILD) menuconfig
+
+# The flash service's working dir is $(BUILD_DIR); pin it to the production tree
+# so @flash_args and the ELF resolve under build-production/.
+prod-flash: BUILD_DIR = $(PROD_BUILD)
+prod-flash: check-port production ## build + flash the production firmware
+	$(RUN_FLASH) $(ESPTOOL) --baud $(FLASH_BAUD) \
+	  --before=default-reset --after=hard-reset write-flash @flash_args
 
 menuconfig: ## open the interactive project configuration
 	$(COMPOSE) run --rm idf idf.py menuconfig

@@ -43,7 +43,7 @@ services:
         ESP_IDF_MONITOR_VERSION: ${ESP_IDF_MONITOR_VERSION:-1.10.0}
     image: cubean-esp32-flasher:${IDF_VERSION:-v6.1.1}
     # Same directory `idf.py flash` works from: resolves @flash_args and the ELF.
-    working_dir: /project/build
+    working_dir: /project/${BUILD_DIR:-build}
     user: ${HOST_UID:-1000}:${HOST_GID:-1000}
     tty: true
     stdin_open: true
