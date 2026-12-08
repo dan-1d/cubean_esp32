@@ -147,7 +147,10 @@ def encode_temp_raw(value: float, unit: str) -> int:
     if unit == "celsius":
         if value < HIGH_BOUNDARY_C:
             return raw_from_temp_c_low(value)
-        s = max(-1.0, min(1.0, (HIGH_INTERCEPT - value) / HIGH_GAIN))
+        # Invert y = -gain*asin(slope*raw - offset) + intercept. ``s`` is the
+        # asin argument in radians, so clamp it to +/-pi/2 (the asin domain), not
+        # +/-1 rad; clamping to 1 rad mis-encodes 80..96 C by a few degrees.
+        s = max(-math.pi / 2.0, min(math.pi / 2.0, (HIGH_INTERCEPT - value) / HIGH_GAIN))
         arg = math.sin(s)
         raw = (arg + HIGH_OFFSET) / HIGH_SLOPE
         return int(round(max(0.0, min(float(ADC_MAX), raw))))

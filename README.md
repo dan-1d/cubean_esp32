@@ -118,8 +118,9 @@ panel's `[7]` high nibble (`panelState`) to choose which temperature curve
 decodes the roaster's raw ADC reading when a panel is present; without a panel it
 falls back to automatic LOW/HIGH selection. CuLink does **not** consume the panel
 state for curve selection yet: `MetricHandler` always uses its own automatic
-curve selection (78/80 °C hysteresis). Future work: feed the panel's family
-nibble into `MetricHandler` to force the LOW/HIGH curve in monitor mode
+curve selection (continuity-based, around the ~80 °C hand-off). Future work: feed
+the panel's family nibble into `MetricHandler` to force the LOW/HIGH curve in
+monitor mode
 (matching the reference), and use the state nibble (idle / active / cooling) to
 label or gate the reported values. This section records the byte meaning so that
 change can be made without re-deriving it.

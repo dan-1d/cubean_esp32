@@ -72,7 +72,7 @@ PROD_SDKCONFIG  ?= sdkconfig.production
 PROD_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.production.defaults
 
 .PHONY: help image shell idf set-target configure compile build menuconfig \
-        flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid test-tc4 \
+        flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid test-tc4 test-metric \
         qemu-configure qemu qemu-console qemu-menuconfig sim-qemu sim-qemu-run \
         prod-configure production prod-menuconfig prod-flash
 
@@ -252,3 +252,11 @@ test-tc4: ## build and run the TC4/HiBean codec host unit tests (no device neede
 	  components/cubean_tc4_protocol/src/tc4_protocol.cpp \
 	  components/cubean_tc4_protocol/test_host/tc4_tests.cpp \
 	  -o /tmp/cubean_tc4_tests && /tmp/cubean_tc4_tests'
+
+test-metric: ## build and run the metric-handler temperature-decode host tests (no device needed)
+	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \
+	  -Icomponents/cubean_metric_handler/include \
+	  -Icomponents/cubean_uart_interface/include \
+	  components/cubean_metric_handler/src/cubean_metric_handler.cpp \
+	  components/cubean_metric_handler/test_host/metric_tests.cpp \
+	  -o /tmp/cubean_metric_tests && /tmp/cubean_metric_tests'

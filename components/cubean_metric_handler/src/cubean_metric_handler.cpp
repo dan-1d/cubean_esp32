@@ -3,9 +3,14 @@
  * roaster metric handler.
  *
  * The temperature curves mirror decodeCubeanTemp() in the reference firmware
- * (SkywalkerRoasterLab/Cubean/src/main.cpp); only the deterministic part of the
- * family auto-selection is ported (78/80 C hysteresis plus the "smaller jump
- * wins" rule) - no clock-based debounce, rate limit or smoothing.
+ * (SkywalkerRoasterLab/Cubean/src/main.cpp). The LOW and HIGH curves are two
+ * ADC ranges of the same probe that meet around ~80 C but at very different raw
+ * codes, so the raw code jumps at the range hand-off and the same code can mean
+ * ~80 C on HIGH but ~8 C on LOW. The auto family selection therefore follows
+ * continuity ("which curve is closer to the last reading") with a small
+ * hysteresis margin rather than hard temperature thresholds - the thresholds
+ * picked the wrong curve right after the jump (a real-roaster bug that decoded
+ * ~80 C as ~8 C). No clock-based debounce, rate limit or smoothing is ported.
  */
 #include "cubean_metric_handler.hpp"
 
@@ -19,10 +24,11 @@ namespace
 // 12-bit ADC full scale (ADC_MAX in the reference firmware).
 constexpr std::uint16_t ADC_MAX = 4095;
 
-// Family hand-off band: below T_LOW the LOW curve is used, above T_HIGH the
-// HIGH curve is; the margin widens the band to avoid flapping at the boundary.
-constexpr float T_LOW_C = 78.0f;
-constexpr float T_HIGH_C = 80.0f;
+// Family hand-off hysteresis: the current curve is kept unless the other curve
+// is closer to the last reading by more than this margin. The LOW/HIGH curves
+// are >= ~60 C apart across the usable range, so this only guards against
+// flapping where the two happen to nearly coincide; it never blocks the real
+// hand-off, where the jumps differ by tens of degrees.
 constexpr float HYSTERESIS_MARGIN_C = 2.0f;
 
 // Plausible bean-temperature range (reference firmware clamps to -10..300 C).
@@ -79,26 +85,33 @@ RoasterFamily MetricHandler::select_family(float low_c, float high_c)
 {
     if (!have_previous_temp_)
     {
-        // First sample: start on the LOW curve, as the reference firmware does.
+        // Cold start: the LOW curve covers the low end of the ADC range.
         selected_family_ = RoasterFamily::Low;
         return selected_family_;
     }
 
+    // The LOW and HIGH curves are two ADC ranges of the same probe. At the ~80 C
+    // hand-off the raw code jumps, and the SAME code then reads ~80 C on HIGH but
+    // ~8 C on LOW. Hard temperature thresholds therefore pick the wrong curve
+    // right after the jump (e.g. previous=76 C forced LOW, so raw 3797 decoded as
+    // ~8 C). Continuity - which curve is closer to the last reading - is the only
+    // signal that survives the jump, so it drives the decision. The hysteresis
+    // margin keeps the current family unless the other curve is clearly closer,
+    // which prevents flapping where the two curves nearly coincide.
     const float previous = previous_temp_c_;
-    if (previous <= T_LOW_C - HYSTERESIS_MARGIN_C)
+    const float jump_low = std::fabs(low_c - previous);
+    const float jump_high = std::fabs(high_c - previous);
+
+    if (selected_family_ == RoasterFamily::Low)
+    {
+        if (jump_high + HYSTERESIS_MARGIN_C < jump_low)
+        {
+            selected_family_ = RoasterFamily::High;
+        }
+    }
+    else if (jump_low + HYSTERESIS_MARGIN_C < jump_high)
     {
         selected_family_ = RoasterFamily::Low;
-    }
-    else if (previous >= T_HIGH_C + HYSTERESIS_MARGIN_C)
-    {
-        selected_family_ = RoasterFamily::High;
-    }
-    else
-    {
-        // Inside the hand-off band: keep whichever curve moves the reading least.
-        const float jump_low = std::fabs(low_c - previous);
-        const float jump_high = std::fabs(high_c - previous);
-        selected_family_ = jump_high < jump_low ? RoasterFamily::High : RoasterFamily::Low;
     }
     return selected_family_;
 }
