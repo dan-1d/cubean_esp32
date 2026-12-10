@@ -13,6 +13,8 @@
 #if defined(CONFIG_SOC_USB_SERIAL_JTAG_SUPPORTED)
 
 #include <array>
+#include <mutex>
+#include <string>
 
 #include "driver/usb_serial_jtag.h"
 #include "esp_log.h"
@@ -28,6 +30,10 @@ const char *TAG = "cubean_usb";
 // Read granularity of the RX task; the driver blocks up to 100 ms per call, so
 // this only bounds the per-wakeup batch size.
 constexpr std::size_t READ_CHUNK = 256;
+
+// Cap on a command that has not been terminated yet, so a peer that never sends
+// CR/LF cannot grow the reassembly buffer without bound.
+constexpr std::size_t MAX_PENDING_COMMAND = 256;
 } // namespace
 
 class UsbSerialJtagStream : public UsbSerialStream
@@ -73,6 +79,16 @@ class UsbSerialJtagStream : public UsbSerialStream
     volatile bool running_ = false;
     volatile bool exited_ = false;
     bool was_connected_ = false;
+
+    // Serialize send() so concurrently generated status lines (e.g. a READ
+    // polled on USB while a BLE-triggered reply is also being broadcast) cannot
+    // interleave on the TX ring.
+    std::mutex send_mutex_;
+
+    // Reassembly buffer for commands that arrive split across USB reads. A host
+    // command such as "READ\r\n" can be delivered in two pieces; buffering the
+    // trailing partial line until its terminator arrives keeps it parseable.
+    std::string line_buffer_;
 };
 
 bool UsbSerialJtagStream::start()
@@ -137,22 +153,48 @@ void UsbSerialJtagStream::stop()
 
 bool UsbSerialJtagStream::send(const std::uint8_t *data, std::size_t len)
 {
-    if (!running_ || data == nullptr || len == 0 || !usb_serial_jtag_is_connected())
+    if (!running_ || data == nullptr || len == 0)
     {
         return false;
     }
 
+    std::lock_guard<std::mutex> lock(send_mutex_);
+
+    // Do not bail out just because usb_serial_jtag_is_connected() momentarily
+    // reads false: the host can report a brief disconnect (DTR toggle, hub
+    // re-enumeration) while the IN endpoint is still drainable. Attempt the
+    // write and let the driver report a real failure. When the port looks
+    // closed, use a non-blocking attempt so a missing host cannot stall the
+    // caller for hundreds of milliseconds.
+    const bool connected = usb_serial_jtag_is_connected();
+
     std::size_t sent = 0;
+    int idle_retries = 0;
     while (sent < len)
     {
-        const int written = usb_serial_jtag_write_bytes(data + sent, len - sent, pdMS_TO_TICKS(100));
-        if (written <= 0)
+        const TickType_t wait = connected ? pdMS_TO_TICKS(100) : 0;
+        const int written = usb_serial_jtag_write_bytes(data + sent, len - sent, wait);
+        if (written < 0)
         {
-            return false;
+            return false; // driver error (not installed / not ready)
+        }
+        if (written == 0)
+        {
+            // TX ring full or host not draining; retry briefly before giving up.
+            if (++idle_retries > 5)
+            {
+                return false;
+            }
+            continue;
         }
         sent += static_cast<std::size_t>(written);
+        idle_retries = 0;
     }
-    return usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(100)) == ESP_OK;
+
+    // The bytes are queued by now; a tx-done timeout must not turn a delivered
+    // line into a dropped one, so this wait is best-effort only.
+    (void)usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(100));
+    return true;
 }
 
 void UsbSerialJtagStream::poll_connection()
@@ -191,9 +233,50 @@ void UsbSerialJtagStream::loop()
         poll_connection();
 
         const int read = usb_serial_jtag_read_bytes(buffer.data(), buffer.size(), pdMS_TO_TICKS(100));
-        if (read > 0 && listener_ != nullptr)
+
+        if (read > 0)
         {
-            listener_->on_command(buffer.data(), static_cast<std::size_t>(read));
+            line_buffer_.append(reinterpret_cast<const char *>(buffer.data()), static_cast<std::size_t>(read));
+
+            // Forward every complete CR/LF-terminated line and keep the trailing
+            // partial line (if any) until the rest of it arrives. Without this,
+            // a host command split across two USB reads (e.g. "REA" + "D\r\n")
+            // failed to parse as two fragments and the poll got no reply.
+            std::size_t start = 0;
+            for (std::size_t i = 0; i < line_buffer_.size(); ++i)
+            {
+                const char c = line_buffer_[i];
+                if (c == '\r' || c == '\n')
+                {
+                    const std::size_t begin = start;
+                    const std::size_t count = i - begin;
+                    start = i + 1;
+                    if (count > 0 && listener_ != nullptr)
+                    {
+                        listener_->on_command(reinterpret_cast<const std::uint8_t *>(line_buffer_.data() + begin),
+                                              count);
+                    }
+                }
+            }
+            if (start > 0)
+            {
+                line_buffer_.erase(0, start);
+            }
+
+            // Guard against a peer that never terminates a line.
+            if (line_buffer_.size() > MAX_PENDING_COMMAND)
+            {
+                line_buffer_.clear();
+            }
+        }
+        else if (!line_buffer_.empty() && listener_ != nullptr)
+        {
+            // No terminator arrived before the read timed out: treat the pending
+            // bytes as a complete bare command (some clients omit the trailing
+            // CR/LF). A genuinely split line is completed within microseconds,
+            // far below this 100 ms idle window, so it is not mis-flushed.
+            listener_->on_command(reinterpret_cast<const std::uint8_t *>(line_buffer_.data()), line_buffer_.size());
+            line_buffer_.clear();
         }
     }
 
