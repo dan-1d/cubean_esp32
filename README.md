@@ -117,13 +117,33 @@ The reference firmware (`SkywalkerRoasterLab/Cubean/src/main.cpp`) also uses the
 panel's `[7]` high nibble (`panelState`) to choose which temperature curve
 decodes the roaster's raw ADC reading when a panel is present; without a panel it
 falls back to automatic LOW/HIGH selection. CuLink does **not** consume the panel
-state for curve selection yet: `MetricHandler` always uses its own automatic
-curve selection (continuity-based, around the ~80 °C hand-off). Future work: feed
-the panel's family nibble into `MetricHandler` to force the LOW/HIGH curve in
-monitor mode
-(matching the reference), and use the state nibble (idle / active / cooling) to
-label or gate the reported values. This section records the byte meaning so that
-change can be made without re-deriving it.
+state for curve selection yet: `MetricHandler` uses its own automatic curve
+selection (continuity-based, around the ~80 °C hand-off), with the BOOT/"B"
+button as a manual override (see below). Future work: feed the panel's family
+nibble into `MetricHandler` to force the LOW/HIGH curve in monitor mode (matching
+the reference), and use the state nibble (idle / active / cooling) to label or
+gate the reported values. This section records the byte meaning so that change
+can be made without re-deriving it.
+
+### Temperature curve button (GPIO0)
+
+If the roaster is already in the upper part of the temperature range when the
+firmware boots, the automatic continuity selection still starts on the LOW curve
+and can report ~8 °C for a roaster above ~80 °C. The ESP32-S3-Zero BOOT/"B" button
+(GPIO0, active low) is used as a manual override:
+
+| Press | Forced curve |
+|---|---|
+| 1st | HIGH (upper range) |
+| 2nd | LOW (lower range) |
+| 3rd | HIGH ... |
+
+The button is polled by `cubean_curve_button` (20 ms poll, 60 ms debounce) and
+sets the curve through `Tc4Bridge::set_temperature_curve()`. Each press is logged
+(`button pressed: temperature curve -> HIGH (upper range)`). Configure it in
+`make menuconfig` → *Cubean curve button* (`CONFIG_CUBEAN_CURVE_BUTTON_*`). The
+setting is not persisted: a reboot returns to automatic selection. Holding BOOT
+while resetting still enters the ROM download mode, as on any ESP32-S3 board.
 
 
 ## Supported Microcontrollers

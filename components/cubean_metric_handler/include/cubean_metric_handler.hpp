@@ -31,6 +31,16 @@ class MetricHandler
     // Forget the auto family-selection history (e.g. when a roast restarts).
     void reset_temperature_curve();
 
+    /*
+     * Select the curve used to decode the raw reading. Auto keeps the
+     * continuity-based selection; Low/High force one family (e.g. the curve
+     * button forces HIGH when the roaster is already in the upper range).
+     * Changing the curve resets the continuity history so the new selection
+     * applies to the very next frame.
+     */
+    void set_temperature_curve(TemperatureCurve curve);
+    TemperatureCurve temperature_curve() const;
+
   private:
     // Decode one raw 12-bit ADC code into degrees Celsius.
     float decode_temperature(std::uint16_t raw);

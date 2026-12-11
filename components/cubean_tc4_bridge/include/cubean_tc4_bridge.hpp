@@ -48,7 +48,11 @@ struct Tc4BridgeConfig
     RoasterCommand initial_command{};
 };
 
-class Tc4Bridge : public IFrameListener, public IBleEventListener, public ITemperatureSource, public IHeatSink
+class Tc4Bridge : public IFrameListener,
+                  public IBleEventListener,
+                  public ITemperatureSource,
+                  public IHeatSink,
+                  public ITemperatureCurveSink
 {
   public:
     Tc4Bridge(CubeanUartInterface &uart, ITc4Transport &transport, const Tc4BridgeConfig &config);
@@ -90,6 +94,12 @@ class Tc4Bridge : public IFrameListener, public IBleEventListener, public ITempe
     void set_heat_percent(std::uint8_t percent) override;
     std::uint8_t heat_percent() const override;
 
+    // ITemperatureCurveSink: force the LOW/HIGH decode curve (Auto = automatic).
+    // Called from the curve-button task while roaster frames are decoded on the
+    // UART RX task, so the handler is mutex-protected.
+    void set_temperature_curve(TemperatureCurve curve) override;
+    TemperatureCurve temperature_curve() const;
+
   private:
     void handle_line(std::string_view line, bool reply_to_artisan);
     void handle_pid_command(const Tc4Command &command);
@@ -117,6 +127,9 @@ class Tc4Bridge : public IFrameListener, public IBleEventListener, public ITempe
     std::vector<ITc4Transport *> transports_;
     Tc4BridgeConfig config_;
     MetricHandler handler_;
+    // Guards handler_ (decoding on the UART RX task vs. curve overrides from
+    // the button task).
+    mutable std::mutex handler_mutex_;
     PidController *pid_ = nullptr;
     IStatusIndicator *status_indicator_ = nullptr;
 

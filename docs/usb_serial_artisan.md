@@ -76,6 +76,33 @@ never pushes unsolicited sample data. The BLE transport, by contrast, may also
 stream status lines to HiBean between reads. This is enforced per transport via
 `ITc4Transport::wants_unsolicited_status()`: BLE opts in, USB-Serial does not.
 
+## Line framing, and why RX and TX are separate tasks
+
+The host's writes have no relation to the TC4 line framing: one USB transfer can
+carry `READ\n`, a fragment of it (`REA`), or a dozen polls back to back. Windows
+USBSER.SYS coalesces small writes, so a transfer can even end in the middle of a
+command and deliver the remainder much later. `cubean_usb_serial_stream`
+therefore reassembles the byte stream with `cubean_tc4_protocol`'s
+`Tc4LineAssembler`:
+
+- only CR/LF-terminated lines are passed to the bridge, so a split command is
+  put back together instead of being parsed as two fragments;
+- there is **no idle timeout** — a partial line is held until its terminator
+  arrives, however long that takes (flushing after 100 ms of silence was what
+  dropped one `READ` per ~1024 bytes of host traffic, i.e. every ~205 polls);
+- an unterminated command is never executed, and a line that grows past 256
+  bytes without a CR/LF is dropped while the assembler resynchronises at the
+  next terminator (so a peer that never terminates cannot grow the buffer
+  without bound).
+
+Replies are queued, not written inline: `send()` puts a whole status line into a
+FreeRTOS stream buffer and a dedicated `cubean_usb_tx` task drains it into the
+`usb_serial_jtag` driver. The `cubean_usb_rx` task never waits on the host, so a
+host that stops reading its port (Artisan modal dialog, Windows suspend) costs a
+dropped status line at most — inbound commands keep being received. Writing from
+the RX task instead made a stalled host stall the command path, which looks like
+a lockup from Artisan's side.
+
 In **monitor-only** mode the factory panel owns the roaster, so the `heat`/`fan`
 fields of the status line echo the panel's latest control frame rather than the
 ESP32's own `commanded_` state. The TC4 status line has no drum, cooling or

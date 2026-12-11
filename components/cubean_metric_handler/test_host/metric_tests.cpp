@@ -148,6 +148,31 @@ void test_explicit_curve_override()
     CHECK_NEAR(decode(high_only, 764), 250.0, 3.0);
 }
 
+/*
+ * The runtime override (driven by the curve button) can force HIGH on a cold
+ * handler: this is the "roaster was already in the upper portion" fix. Switching
+ * back to LOW/Auto resets the continuity history, so the forced curve takes
+ * effect immediately.
+ */
+void test_runtime_curve_override()
+{
+    cubean::MetricHandler handler;
+    CHECK(handler.temperature_curve() == cubean::TemperatureCurve::Auto);
+
+    handler.set_temperature_curve(cubean::TemperatureCurve::High);
+    CHECK(handler.temperature_curve() == cubean::TemperatureCurve::High);
+    CHECK_NEAR(decode(handler, 3797), 80.0, 1.5); // not ~8 C from the LOW curve
+
+    handler.set_temperature_curve(cubean::TemperatureCurve::Low);
+    CHECK(handler.temperature_curve() == cubean::TemperatureCurve::Low);
+    CHECK_NEAR(decode(handler, 3797), 7.8, 1.5);
+
+    handler.set_temperature_curve(cubean::TemperatureCurve::Auto);
+    CHECK(handler.temperature_curve() == cubean::TemperatureCurve::Auto);
+    // Auto restarted from a cold-history state -> LOW for the first sample.
+    CHECK_NEAR(decode(handler, 3797), 7.8, 1.5);
+}
+
 } // namespace
 
 int main()
@@ -157,6 +182,7 @@ int main()
     test_cooling_crosses_hand_off();
     test_noise_near_boundary_stays_high();
     test_explicit_curve_override();
+    test_runtime_curve_override();
 
     std::printf("%d checks, %d failure(s)\n", g_checks, g_failures);
     return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

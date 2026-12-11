@@ -1,0 +1,41 @@
+menu "Cubean curve button"
+
+    config CUBEAN_CURVE_BUTTON_ENABLE
+        bool "Enable the temperature-curve button"
+        default y
+        help
+            Polls the ESP32-S3-Zero BOOT/"B" button (GPIO0, active low) and
+            toggles the temperature decode curve between HIGH (upper range) and
+            LOW (lower range). Use it when the roaster is already hot at boot:
+            the automatic continuity selection assumes LOW on the first sample
+            and would otherwise report ~8 C for a roaster above ~80 C.
+
+    config CUBEAN_CURVE_BUTTON_GPIO
+        int "Curve button GPIO"
+        depends on CUBEAN_CURVE_BUTTON_ENABLE
+        range 0 48
+        default 0
+        help
+            GPIO connected to the active-low curve button. The ESP32-S3-Zero
+            BOOT/"B" button is GPIO0 (it is also the download-mode strap, which
+            only matters while resetting with the button held).
+
+    config CUBEAN_CURVE_BUTTON_POLL_MS
+        int "Button poll period (ms)"
+        depends on CUBEAN_CURVE_BUTTON_ENABLE
+        range 5 200
+        default 20
+        help
+            Sampling period of the button polling task.
+
+    config CUBEAN_CURVE_BUTTON_DEBOUNCE_MS
+        int "Button debounce (ms)"
+        depends on CUBEAN_CURVE_BUTTON_ENABLE
+        range 10 1000
+        default 60
+        help
+            How long the button level must stay stable before a press or
+            release is accepted. A press is latched until release, so holding
+            the button does not keep toggling.
+
+endmenu

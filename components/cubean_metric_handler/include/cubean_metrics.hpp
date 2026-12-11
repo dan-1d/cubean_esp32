@@ -66,4 +66,20 @@ enum class TemperatureCurve
     High, // force the HIGH-family curve (roaster above ~80 C)
 };
 
+/*
+ * Consumer of a runtime temperature-curve override.
+ *
+ * Implemented by the TC4 bridge (it owns the MetricHandler) and driven by the
+ * curve button. Kept here, next to TemperatureCurve, so the button component
+ * and the bridge share the type without depending on each other.
+ */
+class ITemperatureCurveSink
+{
+  public:
+    virtual ~ITemperatureCurveSink() = default;
+
+    // Force the LOW/HIGH curve, or return to automatic selection (Auto).
+    virtual void set_temperature_curve(TemperatureCurve curve) = 0;
+};
+
 } // namespace cubean

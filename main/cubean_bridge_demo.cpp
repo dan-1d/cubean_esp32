@@ -20,6 +20,7 @@
 #include <memory>
 
 #include "cubean_ble_stream.hpp"
+#include "cubean_curve_button.hpp"
 #include "cubean_status_led_app.hpp"
 #include "cubean_tc4_bridge.hpp"
 #include "cubean_pid.hpp"
@@ -42,6 +43,7 @@ std::unique_ptr<cubean::UsbSerialStream> g_usb;
 std::unique_ptr<cubean::Tc4Bridge> g_bridge;
 std::unique_ptr<cubean::PidController> g_pid;
 std::unique_ptr<cubean::PidLoop> g_pid_loop;
+std::unique_ptr<cubean::CurveButton> g_curve_button;
 } // namespace
 
 extern "C" void cubean_bridge_demo_start(void)
@@ -86,6 +88,9 @@ extern "C" void cubean_bridge_demo_start(void)
     cubean::UsbSerialConfig usb_config;
     usb_config.rx_buffer_size = CONFIG_CUBEAN_USB_SERIAL_RX_BUFFER_SIZE;
     usb_config.tx_buffer_size = CONFIG_CUBEAN_USB_SERIAL_TX_BUFFER_SIZE;
+    // Outbound line queue drained by the stream's own TX task (the driver's TX
+    // ring is a separate buffer); matching sizes keeps both ends in step.
+    usb_config.tx_queue_size = CONFIG_CUBEAN_USB_SERIAL_TX_BUFFER_SIZE;
     g_usb = cubean::UsbSerialStream::create(usb_config);
     if (!g_usb)
     {
@@ -146,6 +151,22 @@ extern "C" void cubean_bridge_demo_start(void)
     // LED is disabled.
     g_bridge->attach_status_indicator(cubean::status_indicator());
     g_bridge->start();
+
+#if CONFIG_CUBEAN_CURVE_BUTTON_ENABLE
+    // The ESP32-S3-Zero BOOT/"B" button (GPIO0) toggles the temperature decode
+    // curve between HIGH (upper range) and LOW. The first press forces HIGH,
+    // which fixes a roaster that is already hot when the firmware boots.
+    cubean::CurveButtonConfig button_config;
+    button_config.gpio = CONFIG_CUBEAN_CURVE_BUTTON_GPIO;
+    button_config.poll_ms = CONFIG_CUBEAN_CURVE_BUTTON_POLL_MS;
+    button_config.debounce_ms = CONFIG_CUBEAN_CURVE_BUTTON_DEBOUNCE_MS;
+    g_curve_button = cubean::CurveButton::create(button_config, *g_bridge);
+    if (!g_curve_button->start())
+    {
+        ESP_LOGW(TAG, "curve button unavailable; temperature curve stays automatic");
+        g_curve_button.reset();
+    }
+#endif
 
     // PID temperature control. The controller starts in manual mode, so the loop
     // is inert until a client sends PID;ON. It reads the bridge's cached bean

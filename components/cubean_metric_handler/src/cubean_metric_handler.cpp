@@ -81,6 +81,20 @@ void MetricHandler::reset_temperature_curve()
     selected_family_ = RoasterFamily::Low;
 }
 
+void MetricHandler::set_temperature_curve(TemperatureCurve curve)
+{
+    curve_ = curve;
+    // The continuity history only means something for the curve that produced
+    // it. Drop it so a forced LOW/HIGH (or a return to Auto) applies to the
+    // next frame instead of being overruled by stale readings.
+    reset_temperature_curve();
+}
+
+TemperatureCurve MetricHandler::temperature_curve() const
+{
+    return curve_;
+}
+
 RoasterFamily MetricHandler::select_family(float low_c, float high_c)
 {
     if (!have_previous_temp_)

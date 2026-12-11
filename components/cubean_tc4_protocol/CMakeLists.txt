@@ -7,6 +7,7 @@
 idf_component_register(
     SRCS
         "src/tc4_protocol.cpp"
+        "src/tc4_line_assembler.cpp"
     INCLUDE_DIRS "include"
     REQUIRES cubean_metric_handler)
 

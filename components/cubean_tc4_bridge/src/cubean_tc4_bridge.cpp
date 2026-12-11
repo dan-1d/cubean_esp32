@@ -146,7 +146,11 @@ TemperatureUnit Tc4Bridge::snapshot_unit() const
 
 void Tc4Bridge::on_roaster_frame(const RoasterToControllerFrame &frame)
 {
-    const RoasterMetrics metrics = handler_.to_metrics(frame);
+    RoasterMetrics metrics;
+    {
+        std::lock_guard<std::mutex> lock(handler_mutex_);
+        metrics = handler_.to_metrics(frame);
+    }
     {
         std::lock_guard<std::mutex> lock(state_mutex_);
         latest_ = metrics;
@@ -207,6 +211,21 @@ std::uint8_t Tc4Bridge::heat_percent() const
 {
     std::lock_guard<std::mutex> lock(state_mutex_);
     return commanded_.heat_percentage;
+}
+
+void Tc4Bridge::set_temperature_curve(TemperatureCurve curve)
+{
+    std::lock_guard<std::mutex> lock(handler_mutex_);
+    handler_.set_temperature_curve(curve);
+    ESP_LOGI(TAG, "temperature curve %s",
+             curve == TemperatureCurve::High ? "forced HIGH (upper range)"
+                                             : (curve == TemperatureCurve::Low ? "forced LOW (lower range)" : "automatic"));
+}
+
+TemperatureCurve Tc4Bridge::temperature_curve() const
+{
+    std::lock_guard<std::mutex> lock(handler_mutex_);
+    return handler_.temperature_curve();
 }
 
 void Tc4Bridge::on_control_frame(const ControllerToRoasterFrame &frame)

@@ -108,7 +108,12 @@ raw = (frame[2] << 8) | frame[3]          # big-endian 16-bit, 12-bit ADC code
 # raw is clamped to 1..4094
 # if a panel is connected: curve chosen by panelState (frame[7] of the PANEL UART)
 # else:                     auto curve selection with 80 C hysteresis
+# runtime override:         HIGH/LOW forced by the BOOT/"B" button (GPIO0)
 ```
+
+The BOOT/"B" button override (`cubean_curve_button`) exists because a roaster
+that is already above ~80 °C at boot cannot be disambiguated from a cold one by
+the raw code alone; the first press forces the HIGH (upper-range) curve.
 
 The `AA 55` markers are present in the stream and included in the checksum, but
 the firmware does not test `frame[8]`/`frame[9]` directly.

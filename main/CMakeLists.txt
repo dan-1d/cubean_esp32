@@ -16,4 +16,5 @@ idf_component_register(SRCS "main.cpp" "cubean_uart_demo.cpp" "cubean_bridge_dem
                        INCLUDE_DIRS "."
                        PRIV_REQUIRES cubean_uart_interface cubean_metric_handler
                                      cubean_tc4_protocol cubean_ble_stream cubean_tc4_bridge
-                                     cubean_usb_serial_stream cubean_pid cubean_status_led)
+                                     cubean_usb_serial_stream cubean_pid cubean_status_led
+                                     cubean_curve_button)
