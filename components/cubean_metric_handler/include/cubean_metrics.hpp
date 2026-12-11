@@ -16,6 +16,29 @@ namespace cubean
 {
 
 /*
+ * Temperature-curve family actually used to decode one reading.
+ *
+ * The reference firmware recognises four family nibbles: 0x00/0x20/0x60 are
+ * LOW (below ~80 C) and 0x30/0x70 are HIGH (above ~80 C). Unknown means a
+ * panel byte whose high nibble is none of those; the handler then falls back to
+ * the closest-to-80 C curve, exactly like the reference.
+ */
+enum class TemperatureFamily : std::uint8_t
+{
+    Unknown = 0,
+    Low = 1,
+    High = 2,
+};
+
+// Where the family used for this reading came from.
+enum class TemperatureSource : std::uint8_t
+{
+    Auto,   // automatic (reference: 78/80 C hysteresis + debounce/continuity)
+    Panel,  // factory panel's family|state byte (monitor-only tap)
+    Forced, // runtime override (BOOT/"B" button or configured curve)
+};
+
+/*
  * Temperature-curve family paired with the roaster state.
  *
  * Corresponds to the wire's packed family|state byte; the nibble packing is
@@ -37,7 +60,9 @@ struct FamilyState
  */
 struct RoasterMetrics
 {
-    float bean_temp_c = 0.0f; // bean temperature, degrees Celsius
+    float bean_temp_c = 0.0f;                              // bean temperature, degrees Celsius
+    TemperatureFamily family = TemperatureFamily::Unknown; // family that produced it
+    TemperatureSource source = TemperatureSource::Auto;    // where the family came from
 };
 
 /*
@@ -65,6 +90,9 @@ enum class TemperatureCurve
     Low,  // force the LOW-family curve (roaster below ~80 C)
     High, // force the HIGH-family curve (roaster above ~80 C)
 };
+
+// Classify a family|state byte (panel frame [7] or control frame [7]).
+TemperatureFamily classify_temperature_family(std::uint8_t family_state);
 
 /*
  * Consumer of a runtime temperature-curve override.

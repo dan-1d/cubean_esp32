@@ -101,19 +101,37 @@ Consumed by `decodeCubeanTemp()` / `processRoasterFrame()` in `main.cpp`.
 | 9 | ❌ not validated | `0x55` | marker (covered by checksum) |
 | 10 | ✅ validated | checksum | `sum([0..9]) & 0xFF` |
 
-Temperature decoding:
+Temperature decoding (mirrors `decodeCubeanTemp()` in the reference firmware):
 
 ```
-raw = (frame[2] << 8) | frame[3]          # big-endian 16-bit, 12-bit ADC code
-# raw is clamped to 1..4094
-# if a panel is connected: curve chosen by panelState (frame[7] of the PANEL UART)
-# else:                     auto curve selection with 80 C hysteresis
-# runtime override:         HIGH/LOW forced by the BOOT/"B" button (GPIO0)
+raw = (frame[2] << 8) | frame[3]          # big-endian 16-bit, 12-bit ADC code, clamped 1..4094
+x   = ln(raw / (4095 - raw))
+
+LOW  family (below ~80 C):  y = 74.49 - 24.65*x - 0.24*x^3
+HIGH family (above ~80 C):  y = -66.198*asin(clamp(0.00063224*raw - 1.4507, -1, 1)) + 162.93
+HIGH poly3 (fallback only): y = 171.917 - 38.975*x + 0.536*x^3
 ```
 
-The BOOT/"B" button override (`cubean_curve_button`) exists because a roaster
-that is already above ~80 °C at boot cannot be disambiguated from a cold one by
-the raw code alone; the first press forces the HIGH (upper-range) curve.
+Family selection priority:
+
+1. **Manual override** — BOOT/"B" button (GPIO0) or configured curve. Highest
+   priority; forces LOW or HIGH.
+2. **Panel family** — while a panel frame is fresh (2 s TTL), use the high nibble
+   of the panel's `[7]`: `0x00`/`0x20`/`0x60` = LOW, `0x30`/`0x70` = HIGH. An
+   unrecognised nibble uses the HIGH poly3 fallback: pick LOW poly3 or HIGH
+   poly3, whichever decoded value is closer to 80 °C (reference behaviour).
+3. **Automatic** — first sample: raw ≥ 3820 can only be LOW, raw ≤ 1800 can only
+   be HIGH, otherwise LOW (the reference default). Later samples: 78/80 °C
+   thresholds with a 2 °C margin, continuity inside the band, a 2-sample
+   debounce and a 1.5 s cooldown between switches. Auto output is rate-limited to
+   4 °C/s, smoothed with EMA 0.3 and clamped to −10..300 °C. A 50 °C jump is
+   rejected as implausible.
+
+The two ADC ranges overlap: a raw code in ~1820..3797 can mean 8..80 °C on LOW
+or 80..~184 °C on HIGH. A single sample cannot disambiguate that band, which is
+why a roaster that is already hot at boot needs the panel family, the button, or
+signal capture to find a native range/family byte. The BOOT/"B" button
+(`cubean_curve_button`) forces HIGH on the first press and LOW on the second.
 
 The `AA 55` markers are present in the stream and included in the checksum, but
 the firmware does not test `frame[8]`/`frame[9]` directly.
@@ -123,8 +141,8 @@ the firmware does not test `frame[8]`/`frame[9]` directly.
 - The roaster frame is used **only** for temperature; `processRoasterFrame()`
   does not read `[4]`–`[7]`.
 - Byte `[7]` is only meaningful on the **panel** UART: `getPanelMessage()` does
-  `panelState = f[7]`. The roaster frame's `[7]` is explicitly not used for
-  curve/family selection (see `README-refactoring_notes.md`).
+  `panelState = f[7]`. CuLink uses it (with a 2 s TTL) for curve/family selection
+  in monitor mode. The roaster frame's `[7]` is not used for curve selection.
 - The `READ` command reports the ESP32's **own** `currentHeat` / `currentFan`
   variables, not values read back from the roaster.
 - It is *possible* (there is room in bytes `[4]`–`[7]`) that the roaster echoes

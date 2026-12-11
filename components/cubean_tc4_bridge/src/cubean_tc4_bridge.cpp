@@ -146,16 +146,41 @@ TemperatureUnit Tc4Bridge::snapshot_unit() const
 
 void Tc4Bridge::on_roaster_frame(const RoasterToControllerFrame &frame)
 {
+    const std::uint32_t now = now_ms();
+
+    // Monitor-only: the factory panel's family nibble is authoritative while it
+    // is fresh (reference firmware's 2 s PANEL_TTL_MS). Past the TTL decoding
+    // falls back to the automatic selector, which resumes from the last value.
+    bool panel_fresh = false;
+    std::uint8_t panel_state = 0;
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        panel_fresh = have_panel_state_ && (now - panel_state_ms_) <= config_.panel_ttl_ms;
+        panel_state = panel_state_;
+    }
+
     RoasterMetrics metrics;
     {
         std::lock_guard<std::mutex> lock(handler_mutex_);
-        metrics = handler_.to_metrics(frame);
+        if (config_.use_panel_curve)
+        {
+            if (panel_fresh)
+            {
+                handler_.set_panel_family(classify_temperature_family(panel_state));
+            }
+            else
+            {
+                handler_.clear_panel_family();
+            }
+        }
+        metrics = handler_.to_metrics(frame, now);
     }
+
     {
         std::lock_guard<std::mutex> lock(state_mutex_);
         latest_ = metrics;
         have_latest_ = true;
-        latest_rx_ms_ = now_ms();
+        latest_rx_ms_ = now;
     }
     if (status_indicator_ != nullptr)
     {
@@ -218,8 +243,9 @@ void Tc4Bridge::set_temperature_curve(TemperatureCurve curve)
     std::lock_guard<std::mutex> lock(handler_mutex_);
     handler_.set_temperature_curve(curve);
     ESP_LOGI(TAG, "temperature curve %s",
-             curve == TemperatureCurve::High ? "forced HIGH (upper range)"
-                                             : (curve == TemperatureCurve::Low ? "forced LOW (lower range)" : "automatic"));
+             curve == TemperatureCurve::High
+                 ? "forced HIGH (upper range)"
+                 : (curve == TemperatureCurve::Low ? "forced LOW (lower range)" : "automatic"));
 }
 
 TemperatureCurve Tc4Bridge::temperature_curve() const
@@ -238,6 +264,11 @@ void Tc4Bridge::on_control_frame(const ControllerToRoasterFrame &frame)
         std::lock_guard<std::mutex> lock(state_mutex_);
         panel_command_ = MetricHandler::to_command(frame);
         have_panel_command_ = true;
+        // Keep the raw family high nibble: 0x60/0x70 are valid panel families
+        // even though RoasterFamily only names 0x20/0x30.
+        panel_state_ = static_cast<std::uint8_t>(frame.family);
+        have_panel_state_ = true;
+        panel_state_ms_ = now_ms();
     }
     ESP_LOGD(TAG, "panel>hw filter=%u heat=%u fan=%u mode=0x%02X family=0x%02X state=0x%X",
              static_cast<unsigned>(frame.filter), static_cast<unsigned>(frame.heat), static_cast<unsigned>(frame.fan),

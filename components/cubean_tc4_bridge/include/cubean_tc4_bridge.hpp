@@ -45,6 +45,10 @@ struct Tc4BridgeConfig
     // matches the reference firmware; the dummy BLE source forces High so its
     // synthetic raw ramp decodes to a smooth bean-temperature profile.
     TemperatureCurve curve = TemperatureCurve::Auto;
+    // Monitor-only: use the factory panel's family nibble while it is fresh
+    // (reference firmware behaviour). The 2 s TTL covers a missing panel.
+    bool use_panel_curve = true;
+    std::uint32_t panel_ttl_ms = 2000;
     RoasterCommand initial_command{};
 };
 
@@ -143,6 +147,10 @@ class Tc4Bridge : public IFrameListener,
     // retained here for diagnostics (the TC4 READ line has no fields for them).
     RoasterCommand panel_command_{};
     bool have_panel_command_ = false;
+    // Panel family byte (frame[7] high nibble) and its freshness clock.
+    std::uint8_t panel_state_ = 0;
+    bool have_panel_state_ = false;
+    std::uint32_t panel_state_ms_ = 0;
     TemperatureUnit unit_ = TemperatureUnit::Celsius;
 
     volatile bool running_ = false;

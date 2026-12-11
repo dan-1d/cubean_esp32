@@ -113,17 +113,23 @@ the panel's real settings. The drum, cooling-state and filter bytes are decoded
 but only logged at debug level, because the TC4 `READ` line has no fields for
 them (the reference firmware reports them over a separate JSON/WebSocket API).
 
-The reference firmware (`SkywalkerRoasterLab/Cubean/src/main.cpp`) also uses the
-panel's `[7]` high nibble (`panelState`) to choose which temperature curve
-decodes the roaster's raw ADC reading when a panel is present; without a panel it
-falls back to automatic LOW/HIGH selection. CuLink does **not** consume the panel
-state for curve selection yet: `MetricHandler` uses its own automatic curve
-selection (continuity-based, around the ~80 °C hand-off), with the BOOT/"B"
-button as a manual override (see below). Future work: feed the panel's family
-nibble into `MetricHandler` to force the LOW/HIGH curve in monitor mode (matching
-the reference), and use the state nibble (idle / active / cooling) to label or
-gate the reported values. This section records the byte meaning so that change
-can be made without re-deriving it.
+CuLink now uses the panel's `[7]` family nibble to decode temperature whenever a
+fresh panel frame is available (2 s TTL, matching the reference's
+`PANEL_TTL_MS`). The accepted families are `0x00`/`0x20`/`0x60` = LOW (below
+~80 °C) and `0x30`/`0x70` = HIGH (above ~80 °C); an unrecognised nibble uses the
+reference fallback (LOW poly3 vs HIGH poly3, whichever is closer to 80 °C). The
+state nibble (idle / active / cooling) is still only logged; using it to label or
+gate reported values remains future work.
+
+When no panel is fresh (full-control mode, or the panel is unplugged),
+`MetricHandler` uses the reference automatic selector: 78/80 °C thresholds with a
+2 °C margin, continuity inside the boundary band, a 2-sample debounce with a
+1.5 s cooldown between switches, a 4 °C/s rate limit, EMA 0.3 and a 50 °C
+plausibility guard. It also adds a raw-domain guard: codes ≥ 3820 can only be
+LOW and codes ≤ 1800 can only be HIGH, so a roaster booting very hot locks the
+correct range on the first sample. Codes in between are fundamentally ambiguous
+from a single reading; the BOOT/"B" button is the manual override until signal
+capture identifies a native range/family byte.
 
 ### Temperature curve button (GPIO0)
 

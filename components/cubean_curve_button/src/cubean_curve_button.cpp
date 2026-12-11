@@ -35,8 +35,7 @@ const char *curve_name(TemperatureCurve curve)
 }
 } // namespace
 
-CurveButton::CurveButton(const CurveButtonConfig &config, ITemperatureCurveSink &sink)
-    : config_(config), sink_(sink)
+CurveButton::CurveButton(const CurveButtonConfig &config, ITemperatureCurveSink &sink) : config_(config), sink_(sink)
 {
     if (config_.poll_ms == 0)
     {

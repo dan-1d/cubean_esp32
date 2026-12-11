@@ -66,16 +66,20 @@ class LoggingListener : public cubean::IFrameListener
   public:
     void on_roaster_frame(const cubean::RoasterToControllerFrame &frame) override
     {
-        const cubean::RoasterMetrics metrics = handler_.to_metrics(frame);
+        now_ms_ += 200; // reference/roaster frame cadence
+        const cubean::RoasterMetrics metrics = handler_.to_metrics(frame, now_ms_);
         const FrameHex hex = format_frame(frame.raw);
 
-        ESP_LOGI(TAG, "RX bean_temp=%.1f C temperature_raw=0x%04X frame=%s", metrics.bean_temp_c,
+        ESP_LOGI(TAG, "RX bean_temp=%.1f C (family=%u source=%u) temperature_raw=0x%04X frame=%s", metrics.bean_temp_c,
+                 static_cast<unsigned>(metrics.family), static_cast<unsigned>(metrics.source),
                  static_cast<unsigned>(frame.temperature_raw), hex.data());
     }
 
     // Monitor-only: the factory panel's command stream, tapped on UART1 RX (GPIO44).
     void on_control_frame(const cubean::ControllerToRoasterFrame &frame) override
     {
+        // The panel's family nibble selects the decode curve while it is fresh.
+        handler_.set_panel_family(cubean::classify_temperature_family(static_cast<std::uint8_t>(frame.family)));
         ESP_LOGI(TAG, "RX panel>hw filter=%u heat=%u fan=%u mode=0x%02X family=0x%02X state=0x%X",
                  static_cast<unsigned>(frame.filter), static_cast<unsigned>(frame.heat),
                  static_cast<unsigned>(frame.fan), static_cast<unsigned>(frame.mode),
@@ -84,6 +88,7 @@ class LoggingListener : public cubean::IFrameListener
 
   private:
     cubean::MetricHandler handler_;
+    std::uint32_t now_ms_ = 0;
 };
 
 LoggingListener g_listener;
