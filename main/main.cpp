@@ -12,6 +12,8 @@
 
 #include "esp_log.h"
 
+#include "cubean_status_led_app.hpp"
+
 #if CONFIG_CUBEAN_UART_ENABLE_DEMO
 /* Implemented with C linkage in the C++ bring-up demo of this component. */
 extern "C" void cubean_uart_demo_start(void);
@@ -31,6 +33,10 @@ const char *TAG = "cubean";
 extern "C" void app_main(void)
 {
     ESP_LOGI(TAG, "Cubean ESP32 roaster controller starting (target %s)", CONFIG_IDF_TARGET);
+
+    // Bring the status LED up first so the steady purple boot state is
+    // visible before any transport or roaster link starts.
+    (void)cubean::start_status_led();
 
 #if CONFIG_CUBEAN_UART_ENABLE_DEMO
     cubean_uart_demo_start();

@@ -43,3 +43,11 @@ CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS=0
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 
+# Roaster status LED: one WS2812 on GPIO21 driven by RMT. The LED is steady
+# purple at boot and flashes roaster/BLE/Artisan activity in 200 ms slots
+# inside a 2000 ms period. Disabled in sdkconfig.qemu.defaults because QEMU
+# does not emulate the GPIO/RMT path.
+CONFIG_CUBEAN_STATUS_LED_ENABLE=y
+CONFIG_CUBEAN_STATUS_LED_PERIOD_MS=2000
+CONFIG_CUBEAN_STATUS_LED_FLASH_MS=200
+

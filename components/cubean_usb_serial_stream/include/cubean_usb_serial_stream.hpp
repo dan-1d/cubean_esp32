@@ -36,6 +36,12 @@ class UsbSerialStream : public ITc4Transport
 
     // Stop the RX task and uninstall the driver. Idempotent.
     virtual void stop() = 0;
+
+    // ITc4Transport: this link is the Artisan/USB host link.
+    TransportKind kind() const override
+    {
+        return TransportKind::UsbSerial;
+    }
 };
 
 } // namespace cubean

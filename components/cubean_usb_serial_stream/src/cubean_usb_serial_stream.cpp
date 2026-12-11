@@ -215,12 +215,12 @@ void UsbSerialJtagStream::poll_connection()
     {
         // Artisan polls with READ; do not push a status line on connect.
         ESP_LOGI(TAG, "host opened the USB-Serial/JTAG port (polled TC4)");
-        listener_->on_connect();
+        listener_->on_connect(*this);
     }
     else
     {
         ESP_LOGW(TAG, "host closed the USB-Serial/JTAG port");
-        listener_->on_disconnect();
+        listener_->on_disconnect(*this);
     }
 }
 
@@ -253,7 +253,7 @@ void UsbSerialJtagStream::loop()
                     start = i + 1;
                     if (count > 0 && listener_ != nullptr)
                     {
-                        listener_->on_command(reinterpret_cast<const std::uint8_t *>(line_buffer_.data() + begin),
+                        listener_->on_command(*this, reinterpret_cast<const std::uint8_t *>(line_buffer_.data() + begin),
                                               count);
                     }
                 }
@@ -275,7 +275,8 @@ void UsbSerialJtagStream::loop()
             // bytes as a complete bare command (some clients omit the trailing
             // CR/LF). A genuinely split line is completed within microseconds,
             // far below this 100 ms idle window, so it is not mis-flushed.
-            listener_->on_command(reinterpret_cast<const std::uint8_t *>(line_buffer_.data()), line_buffer_.size());
+            listener_->on_command(*this, reinterpret_cast<const std::uint8_t *>(line_buffer_.data()),
+                                  line_buffer_.size());
             line_buffer_.clear();
         }
     }

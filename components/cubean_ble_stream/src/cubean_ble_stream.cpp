@@ -192,7 +192,7 @@ void NimbleBleStream::dispatch_loop()
     {
         if (xQueueReceive(write_queue_, &message, pdMS_TO_TICKS(100)) == pdTRUE && listener_ != nullptr)
         {
-            listener_->on_command(message.buf, message.len);
+            listener_->on_command(*this, message.buf, message.len);
         }
     }
     vTaskDelete(nullptr);
@@ -317,7 +317,7 @@ int NimbleBleStream::gap_event(struct ble_gap_event *event)
             ESP_LOGI(TAG, "central connected");
             if (listener_ != nullptr)
             {
-                listener_->on_connect();
+                listener_->on_connect(*this);
             }
         }
         else
@@ -337,7 +337,7 @@ int NimbleBleStream::gap_event(struct ble_gap_event *event)
         }
         if (listener_ != nullptr)
         {
-            listener_->on_disconnect();
+            listener_->on_disconnect(*this);
         }
         advertise();
         return 0;

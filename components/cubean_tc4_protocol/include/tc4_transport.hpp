@@ -18,9 +18,20 @@
 namespace cubean
 {
 
+enum class TransportKind
+{
+    Bluetooth,
+    UsbSerial,
+};
+
+class ITc4Transport;
+
 /*
  * Receives TC4/HiBean traffic from a transport. Callbacks run in the transport's
  * own dispatch task, so implementations may format strings but must not block.
+ *
+ * The source transport is passed so the bridge can tell a HiBean/BLE command
+ * from an Artisan/USB command (the same bridge serves both).
  */
 class ITc4TransportListener
 {
@@ -28,10 +39,10 @@ class ITc4TransportListener
     virtual ~ITc4TransportListener() = default;
 
     // A peer wrote `len` bytes of TC4/HiBean command data.
-    virtual void on_command(const std::uint8_t *data, std::size_t len) = 0;
+    virtual void on_command(ITc4Transport &source, const std::uint8_t *data, std::size_t len) = 0;
 
-    virtual void on_connect() = 0;
-    virtual void on_disconnect() = 0;
+    virtual void on_connect(ITc4Transport &source) = 0;
+    virtual void on_disconnect(ITc4Transport &source) = 0;
 
     // BLE-only: subscription state. Transports that cannot be "subscribed"
     // (USB-Serial) never call this; the default no-op keeps them simple.
@@ -49,6 +60,9 @@ class ITc4Transport
 {
   public:
     virtual ~ITc4Transport() = default;
+
+    // Which host link this transport represents.
+    virtual TransportKind kind() const = 0;
 
     // True when a peer is connected and can receive data.
     virtual bool ready() const = 0;

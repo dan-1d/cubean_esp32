@@ -35,3 +35,7 @@ CONFIG_CUBEAN_UART_PANEL_PORT=2
 # run uses only the UART demo + simulator. Keep the direct USB TC4 transport off
 # so app_main does not try to install its driver under QEMU.
 # CONFIG_CUBEAN_USB_SERIAL_ENABLE is not set
+
+# QEMU does not emulate the GPIO matrix or the RMT peripheral, so the WS2812
+# status LED cannot be driven there. Keep the app helper on its disabled path.
+# CONFIG_CUBEAN_STATUS_LED_ENABLE is not set

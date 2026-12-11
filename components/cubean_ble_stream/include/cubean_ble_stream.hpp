@@ -55,6 +55,12 @@ class BleStream : public ITc4Transport
     // True when a central is connected and subscribed to NUS TX notifications.
     bool ready() const override = 0;
 
+    // ITc4Transport: this link is the Bluetooth/HiBean host link.
+    TransportKind kind() const override
+    {
+        return TransportKind::Bluetooth;
+    }
+
     // Negotiated ATT MTU (falls back to the configured preferred MTU).
     virtual std::uint16_t mtu() const = 0;
 

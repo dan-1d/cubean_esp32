@@ -32,6 +32,8 @@
 namespace cubean
 {
 
+class IStatusIndicator;
+
 struct Tc4BridgeConfig
 {
     // false: strictly polled (HiBean writes READ). true: also push every
@@ -61,6 +63,11 @@ class Tc4Bridge : public IFrameListener, public IBleEventListener, public ITempe
     // PID commands. Without one the commands are logged and ignored.
     void attach_pid(PidController *pid);
 
+    // Attach (or detach, with nullptr) the status LED indicator. The bridge
+    // reports roaster data, BLE connection state, and Artisan request/response
+    // activity; the LED implementation decides how to render it.
+    void attach_status_indicator(IStatusIndicator *indicator);
+
     // Add a second (or third) transport that this bridge also serves. Call
     // before start() to serve BLE and direct USB-Serial at the same time: one
     // bridge, one roaster link, both transports get the same data.
@@ -71,10 +78,10 @@ class Tc4Bridge : public IFrameListener, public IBleEventListener, public ITempe
     void on_control_frame(const ControllerToRoasterFrame &frame) override;
 
     // ITc4TransportListener (transport dispatch task): parse/apply TC4 commands.
-    void on_command(const std::uint8_t *data, std::size_t len) override;
+    void on_command(ITc4Transport &source, const std::uint8_t *data, std::size_t len) override;
     void on_subscribe(bool subscribed) override;
-    void on_connect() override;
-    void on_disconnect() override;
+    void on_connect(ITc4Transport &source) override;
+    void on_disconnect(ITc4Transport &source) override;
 
     // ITemperatureSource: latest bean temperature, or false when it is stale.
     bool read_celsius(float &out) override;
@@ -84,15 +91,17 @@ class Tc4Bridge : public IFrameListener, public IBleEventListener, public ITempe
     std::uint8_t heat_percent() const override;
 
   private:
-    void handle_line(std::string_view line);
+    void handle_line(std::string_view line, bool reply_to_artisan);
     void handle_pid_command(const Tc4Command &command);
     void apply_command(const RoasterCommand &command);
     // unsolicited=false: reply to a READ (all ready transports).
     // unsolicited=true: streamed push (only transports that opt in, i.e. BLE).
-    void publish_status(bool unsolicited = false);
+    // reply_to_artisan marks the line as a response to an Artisan request, which
+    // is what the status LED uses for its white flash.
+    void publish_status(bool unsolicited = false, bool reply_to_artisan = false);
 
     // Send one rendered line to the transports that should receive it.
-    void broadcast(const std::string &line, bool unsolicited = false);
+    void broadcast(const std::string &line, bool unsolicited = false, bool reply_to_artisan = false);
     bool any_transport_ready() const;
 
     RoasterMetrics latest_metrics() const;
@@ -109,6 +118,7 @@ class Tc4Bridge : public IFrameListener, public IBleEventListener, public ITempe
     Tc4BridgeConfig config_;
     MetricHandler handler_;
     PidController *pid_ = nullptr;
+    IStatusIndicator *status_indicator_ = nullptr;
 
     mutable std::mutex state_mutex_;
     RoasterMetrics latest_{};

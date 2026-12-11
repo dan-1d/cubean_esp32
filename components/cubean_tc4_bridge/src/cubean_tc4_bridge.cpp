@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "cubean_status_indicator.hpp"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -146,15 +147,26 @@ TemperatureUnit Tc4Bridge::snapshot_unit() const
 void Tc4Bridge::on_roaster_frame(const RoasterToControllerFrame &frame)
 {
     const RoasterMetrics metrics = handler_.to_metrics(frame);
-    std::lock_guard<std::mutex> lock(state_mutex_);
-    latest_ = metrics;
-    have_latest_ = true;
-    latest_rx_ms_ = now_ms();
+    {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        latest_ = metrics;
+        have_latest_ = true;
+        latest_rx_ms_ = now_ms();
+    }
+    if (status_indicator_ != nullptr)
+    {
+        status_indicator_->on_roaster_data();
+    }
 }
 
 void Tc4Bridge::attach_pid(PidController *pid)
 {
     pid_ = pid;
+}
+
+void Tc4Bridge::attach_status_indicator(IStatusIndicator *indicator)
+{
+    status_indicator_ = indicator;
 }
 
 bool Tc4Bridge::read_celsius(float &out)
@@ -214,12 +226,19 @@ void Tc4Bridge::on_control_frame(const ControllerToRoasterFrame &frame)
              static_cast<unsigned>(frame.state));
 }
 
-void Tc4Bridge::on_command(const std::uint8_t *data, std::size_t len)
+void Tc4Bridge::on_command(ITc4Transport &source, const std::uint8_t *data, std::size_t len)
 {
     if (data == nullptr || len == 0)
     {
         return;
     }
+
+    if (source.kind() == TransportKind::UsbSerial && status_indicator_ != nullptr)
+    {
+        status_indicator_->on_artisan_request();
+    }
+
+    const bool reply_to_artisan = source.kind() == TransportKind::UsbSerial;
 
     // HiBean/Artisan may pack several CR/LF-terminated lines into one write.
     std::size_t start = 0;
@@ -229,14 +248,15 @@ void Tc4Bridge::on_command(const std::uint8_t *data, std::size_t len)
         {
             if (i > start)
             {
-                handle_line(std::string_view(reinterpret_cast<const char *>(data + start), i - start));
+                handle_line(std::string_view(reinterpret_cast<const char *>(data + start), i - start),
+                            reply_to_artisan);
             }
             start = i + 1;
         }
     }
 }
 
-void Tc4Bridge::handle_line(std::string_view line)
+void Tc4Bridge::handle_line(std::string_view line, bool reply_to_artisan)
 {
     const std::optional<Tc4Command> parsed = parse_command(line);
     if (!parsed.has_value())
@@ -248,7 +268,7 @@ void Tc4Bridge::handle_line(std::string_view line)
     switch (parsed->type)
     {
     case Tc4CommandType::Read:
-        publish_status(false); // explicit reply to the poll
+        publish_status(false, reply_to_artisan); // explicit reply to the poll
         return;
 
     case Tc4CommandType::Channel:
@@ -256,7 +276,7 @@ void Tc4Bridge::handle_line(std::string_view line)
         // Always answer the canonical mask (channel 1 = ET, channel 2 = BT).
         // The READ field layout is fixed, so echoing an arbitrary requested mask
         // (e.g. CHAN;1200) can only confuse the host's channel mapping.
-        broadcast(format_channels());
+        broadcast(format_channels(), false, reply_to_artisan);
         return;
     }
 
@@ -269,13 +289,13 @@ void Tc4Bridge::handle_line(std::string_view line)
             unit = unit_;
         }
         // Acknowledge so hosts (Artisan) do not wait for the serial timeout.
-        broadcast(format_units(unit));
+        broadcast(format_units(unit), false, reply_to_artisan);
         return;
     }
 
     case Tc4CommandType::FilterWeight:
         // Temperature-filter weights are acknowledged (not applied); see the codec.
-        broadcast(format_filter_weight(static_cast<int>(parsed->value)));
+        broadcast(format_filter_weight(static_cast<int>(parsed->value)), false, reply_to_artisan);
         return;
 
     case Tc4CommandType::PidEnable:
@@ -410,7 +430,7 @@ void Tc4Bridge::apply_command(const RoasterCommand &command)
     }
 }
 
-void Tc4Bridge::publish_status(bool unsolicited)
+void Tc4Bridge::publish_status(bool unsolicited, bool reply_to_artisan)
 {
     const RoasterMetrics metrics = latest_metrics();
     RoasterCommand commanded = snapshot_command();
@@ -426,15 +446,16 @@ void Tc4Bridge::publish_status(bool unsolicited)
     }
 
     const TemperatureUnit unit = snapshot_unit();
-    broadcast(format_status(metrics, commanded, unit), unsolicited);
+    broadcast(format_status(metrics, commanded, unit), unsolicited, reply_to_artisan);
 }
 
-void Tc4Bridge::broadcast(const std::string &line, bool unsolicited)
+void Tc4Bridge::broadcast(const std::string &line, bool unsolicited, bool reply_to_artisan)
 {
     if (line.empty())
     {
         return;
     }
+    bool sent_to_artisan = false;
     for (ITc4Transport *transport : transports_)
     {
         if (!transport->ready())
@@ -448,7 +469,16 @@ void Tc4Bridge::broadcast(const std::string &line, bool unsolicited)
         {
             continue;
         }
-        transport->send(reinterpret_cast<const std::uint8_t *>(line.data()), line.size());
+        if (transport->send(reinterpret_cast<const std::uint8_t *>(line.data()), line.size()) &&
+            transport->kind() == TransportKind::UsbSerial)
+        {
+            sent_to_artisan = true;
+        }
+    }
+
+    if (reply_to_artisan && sent_to_artisan && status_indicator_ != nullptr)
+    {
+        status_indicator_->on_artisan_response();
     }
 }
 
@@ -473,14 +503,23 @@ void Tc4Bridge::on_subscribe(bool subscribed)
     }
 }
 
-void Tc4Bridge::on_connect()
+void Tc4Bridge::on_connect(ITc4Transport &source)
 {
-    ESP_LOGI(TAG, "HiBean client connected");
+    ESP_LOGI(TAG, "%s client connected", source.kind() == TransportKind::Bluetooth ? "HiBean (BLE)" : "Artisan (USB)");
+    if (source.kind() == TransportKind::Bluetooth && status_indicator_ != nullptr)
+    {
+        status_indicator_->on_bluetooth_connected(true);
+    }
 }
 
-void Tc4Bridge::on_disconnect()
+void Tc4Bridge::on_disconnect(ITc4Transport &source)
 {
-    ESP_LOGI(TAG, "HiBean client disconnected");
+    ESP_LOGI(TAG, "%s client disconnected",
+             source.kind() == TransportKind::Bluetooth ? "HiBean (BLE)" : "Artisan (USB)");
+    if (source.kind() == TransportKind::Bluetooth && status_indicator_ != nullptr)
+    {
+        status_indicator_->on_bluetooth_connected(false);
+    }
 }
 
 void Tc4Bridge::stream_task_entry(void *arg)

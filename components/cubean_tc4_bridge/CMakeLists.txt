@@ -13,6 +13,7 @@ idf_component_register(
         cubean_tc4_protocol
         cubean_ble_stream
         cubean_pid
+        cubean_status_led
     PRIV_REQUIRES freertos log)
 
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_17)

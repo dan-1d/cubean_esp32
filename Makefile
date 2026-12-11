@@ -72,7 +72,7 @@ PROD_SDKCONFIG  ?= sdkconfig.production
 PROD_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.production.defaults
 
 .PHONY: help image shell idf set-target configure compile build menuconfig \
-        flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid test-tc4 test-metric \
+        flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid test-tc4 test-metric test-led \
         qemu-configure qemu qemu-console qemu-menuconfig sim-qemu sim-qemu-run \
         prod-configure production prod-menuconfig prod-flash
 
@@ -260,3 +260,11 @@ test-metric: ## build and run the metric-handler temperature-decode host tests (
 	  components/cubean_metric_handler/src/cubean_metric_handler.cpp \
 	  components/cubean_metric_handler/test_host/metric_tests.cpp \
 	  -o /tmp/cubean_metric_tests && /tmp/cubean_metric_tests'
+
+test-led: ## build and run the status-LED slot-policy host tests (no device needed)
+	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \
+	  -Icomponents/cubean_status_led/include \
+	  -Icomponents/led_control_ws2812/include \
+	  components/cubean_status_led/src/cubean_status_led_policy.cpp \
+	  components/cubean_status_led/test_host/cubean_status_led_policy_tests.cpp \
+	  -o /tmp/cubean_status_led_tests && /tmp/cubean_status_led_tests'

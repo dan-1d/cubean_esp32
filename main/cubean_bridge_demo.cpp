@@ -20,6 +20,7 @@
 #include <memory>
 
 #include "cubean_ble_stream.hpp"
+#include "cubean_status_led_app.hpp"
 #include "cubean_tc4_bridge.hpp"
 #include "cubean_pid.hpp"
 #include "cubean_pid_loop.hpp"
@@ -109,6 +110,10 @@ extern "C" void cubean_bridge_demo_start(void)
         return;
     }
 
+    // The status LED is roaster-facing: it reacts to roaster data, BLE connect
+    // state, and Artisan request/response activity. nullptr is fine when the
+    // LED is disabled.
+
     cubean::Tc4BridgeConfig bridge_config;
 #if defined(CONFIG_CUBEAN_BLE_DUMMY_SOURCE)
     // Push a status line periodically (no READ needed) and decode the synthetic
@@ -135,6 +140,11 @@ extern "C" void cubean_bridge_demo_start(void)
         g_bridge->attach_transport(*g_usb);
     }
 #endif
+
+    // The status LED is roaster-facing: it reacts to roaster data, BLE connect
+    // state, and Artisan request/response activity. nullptr is fine when the
+    // LED is disabled.
+    g_bridge->attach_status_indicator(cubean::status_indicator());
     g_bridge->start();
 
     // PID temperature control. The controller starts in manual mode, so the loop
