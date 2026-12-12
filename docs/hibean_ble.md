@@ -107,7 +107,10 @@ is built. `sdkconfig.qemu.defaults` disables Bluetooth: QEMU does not emulate it
 so the BLE component compiles a null stream there and the firmware still links.
 The simulated-roaster overlay (`sdkconfig.roastsim.defaults`) enables
 `CONFIG_CUBEAN_ROASTSIM_ENABLE`, which feeds this transport (and the USB-Serial
-transport) from synthetic data instead of the roaster UART.
+transport) from synthetic data instead of the roaster UART. It does not change
+the polled-vs-stream decision: a simulator build is strictly polled
+(`CUBEAN_BLE_STREAM_INTERVAL_MS=0`) just like production, and
+`CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS` only sets the synthetic frame cadence.
 
 ## Validation
 

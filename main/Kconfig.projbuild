@@ -98,10 +98,11 @@ menu "Cubean roast simulator (synthetic roaster)"
         range 20 10000
         default 200
         help
-            Period between synthetic roaster status frames. In simulator mode
-            this is also the status push interval: the TC4 status line is
-            streamed to the host(s) at this cadence (no READ needed). It
-            updates the cached temperature pushed to HiBean / Artisan.
+            Period between synthetic roaster status frames. This only sets the
+            mock roaster's frame cadence; the TC4 status line is still polled by
+            HiBean/Artisan unless CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS opts into
+            streaming, so the simulator matches the production (real roaster)
+            behaviour.
 
     choice CUBEAN_ROASTSIM_PROFILE
         prompt "Roast simulator temperature profile"

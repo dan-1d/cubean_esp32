@@ -157,11 +157,22 @@ extern "C" void cubean_bridge_demo_start(void)
 
     cubean::Tc4BridgeConfig bridge_config;
 #if defined(CONFIG_CUBEAN_ROASTSIM_ENABLE)
-    // Push a status line periodically (no READ needed). The mock panel frame
-    // supplies the LOW/HIGH family nibble, so decoding stays on the normal
-    // panel-authoritative path rather than forcing one curve.
-    bridge_config.stream_status = true;
+    // Make the polled-vs-stream decision exactly as a real BLE build does, so
+    // the simulator behaves like production: strictly polled (HiBean writes
+    // READ) unless CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS opts into streaming.
+    // The mock frame cadence stays CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS. The mock
+    // panel frame supplies the LOW/HIGH family nibble, so decoding stays on the
+    // normal panel-authoritative path rather than forcing one curve.
+#if CONFIG_CUBEAN_BLE_ENABLE
+    bridge_config.stream_status = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS > 0;
+    bridge_config.stream_interval_ms = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS > 0
+                                           ? CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS
+                                           : CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS;
+#else
+    // No BLE in this build (e.g. QEMU): the USB-Serial/Artisan link is poll-only.
+    bridge_config.stream_status = false;
     bridge_config.stream_interval_ms = CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS;
+#endif
     bridge_config.curve = cubean::TemperatureCurve::Auto;
     bridge_config.use_panel_curve = true;
 #elif CONFIG_CUBEAN_BLE_ENABLE

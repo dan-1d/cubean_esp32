@@ -17,11 +17,11 @@ Serial endpoints:
   * Linux/macOS: a pseudo-terminal is created automatically; the slave path
     (e.g. ``/dev/pts/7``) plus a stable symlink (default ``/tmp/artisan_tc4``)
     are announced for Artisan to select.
-  * Windows: a *virtual COM port pair* (a null-modem emulator such as the
-    open-source com0com) is required, because user-mode Python cannot create a
-    COM port. The bridge auto-detects a single pair and opens one end; Artisan
-    uses the other. Only the Python standard library, bleak and pyserial are
-    used.
+  * Windows: a *virtual COM port pair* (created with a virtual serial port
+    program such as SerialTool or Virtual Serial Port Driver) is required,
+    because user-mode Python cannot create a COM port. The bridge
+    auto-detects a single pair and opens one end; Artisan uses the other. Only
+    the Python standard library, bleak and pyserial are used.
 
 Run with no arguments for the common case:
     python3 artisan_ble_bridge.py
@@ -340,49 +340,146 @@ def _com_number(device: str) -> int:
     return int(match.group(1)) if match else 0
 
 
-def _com0com_devices() -> list[str]:
-    """Return COM ports whose description/hwid identifies the com0com emulator."""
+# Windows virtual COM port pair detection. Virtual serial port programs
+# (SerialTool, Virtual Serial Port Driver, ...) register both ends of a pair as
+# root-enumerated COM ports, so they lack a hardware bus ID (USB VID:PID, ACPI,
+# PCI, ...). Friendly names differ between drivers, so match a few keywords
+# first and fall back to "no hardware bus ID".
+VIRTUAL_PORT_MARKERS = (
+    "virtual",
+    "serialtool",
+    "vspd",
+    "vspe",
+    "eltima",
+    "emulat",
+    "null modem",
+    "loopback",
+)
+HARDWARE_PORT_MARKERS = (
+    "vid:pid",
+    "usb",
+    "acpi",
+    "pci",
+    "bthenum",
+    "ftdibus",
+    "ftdi",
+    "silab",
+    "prolific",
+    "wch",
+)
+
+
+def _port_field(port: object, field: str) -> str:
+    return str(getattr(port, field, "") or "")
+
+
+def _port_text(port: object) -> str:
+    fields = ("device", "description", "hwid", "manufacturer", "product")
+    return " ".join(_port_field(port, field) for field in fields).lower()
+
+
+def _com_ports() -> list:
     try:
         from serial.tools import list_ports  # type: ignore
     except ImportError as exc:  # pragma: no cover
         raise BridgeError("pyserial is required to detect COM ports: pip install -r requirements.txt") from exc
 
-    devices: list[str] = []
-    for port in list_ports.comports():
-        text = f"{getattr(port, 'description', '') or ''} {getattr(port, 'hwid', '') or ''}".lower()
-        if "com0com" in text:
-            devices.append(port.device)
-    return devices
+    return list(list_ports.comports())
+
+
+def _is_virtual_port(port: object) -> bool:
+    """True if the port looks like one end of a virtual serial pair."""
+    if os.name != "nt":
+        return False
+    if any(marker in _port_text(port) for marker in VIRTUAL_PORT_MARKERS):
+        return True
+    hwid = _port_field(port, "hwid").lower()
+    return bool(hwid) and not any(marker in hwid for marker in HARDWARE_PORT_MARKERS)
+
+
+def _virtual_com_devices() -> list[str]:
+    return [port.device for port in _com_ports() if _is_virtual_port(port)]
+
+
+def _shared_description_pairs() -> list[tuple[str, str]]:
+    """Pairs of ports that share an identical description but are not virtual.
+
+    Some drivers leave no recognizable text in description/hwid; their pair
+    ends still share the same friendly name (and neither has a hardware bus
+    ID), so treat such identical twins as a pair.
+    """
+    groups: dict[str, list[str]] = {}
+    for port in _com_ports():
+        hwid = _port_field(port, "hwid").lower()
+        if any(marker in hwid for marker in HARDWARE_PORT_MARKERS):
+            continue
+        description = _port_field(port, "description").strip().lower()
+        if not description:
+            continue
+        groups.setdefault(description, []).append(port.device)
+    return [tuple(sorted(devices, key=_com_number)) for devices in groups.values() if len(devices) == 2]  # type: ignore[misc]
+
+
+def describe_com_ports() -> str:
+    """Human-readable COM port inventory (device, description, hwid, guess)."""
+    try:
+        ports = _com_ports()
+    except BridgeError as exc:
+        return str(exc)
+    rows = [
+        (
+            _com_number(_port_field(port, "device")),
+            _port_field(port, "device"),
+            _port_field(port, "description"),
+            "virtual" if _is_virtual_port(port) else "hardware",
+            _port_field(port, "hwid"),
+        )
+        for port in ports
+    ]
+    if not rows:
+        return "No serial ports found."
+    rows.sort()
+    return "\n".join(f"  {device}: {description} [{kind}] hwid={hwid}" for _, device, description, kind, hwid in rows)
 
 
 def auto_com_pair() -> Optional[tuple[str, str]]:
-    """Return ``(bridge_port, artisan_port)`` for a single com0com pair."""
-    devices = sorted(_com0com_devices(), key=_com_number)
+    """Return ``(bridge_port, artisan_port)`` for a single virtual COM port pair."""
+    devices = sorted(_virtual_com_devices(), key=_com_number)
     if len(devices) == 2:
         return devices[0], devices[1]
+    if len(devices) > 2:
+        return None
+    pairs = _shared_description_pairs()
+    if len(pairs) == 1:
+        return pairs[0]
     return None
 
 
 def sibling_com_port(port: str) -> Optional[str]:
-    """Given one end of a com0com pair, return the other end (if detectable)."""
-    devices = sorted(_com0com_devices(), key=_com_number)
-    if len(devices) != 2:
+    """Given one end of a virtual COM port pair, return the other end (if detectable)."""
+    pair = auto_com_pair()
+    if pair is None:
         return None
     upper = port.upper()
-    matches = [device for device in devices if device.upper() == upper]
-    if not matches:
-        return None
-    return devices[1] if matches[0] == devices[0] else devices[0]
+    if pair[0].upper() == upper:
+        return pair[1]
+    if pair[1].upper() == upper:
+        return pair[0]
+    return None
 
 
 def windows_pair_error() -> BridgeError:
-    devices = _com0com_devices()
-    detail = f" Found com0com ports: {', '.join(devices)}." if devices else ""
+    devices = _virtual_com_devices()
+    detail = f" Detected virtual COM ports: {', '.join(devices)}." if devices else ""
     return BridgeError(
         "no single virtual COM port pair found."
-        f"{detail} Install the open-source com0com null-modem emulator, create a pair "
-        "(e.g. 'setupc.exe install PortName=COM10 PortName=COM11'), then re-run; "
-        "or pass --serial COMx for the bridge's end of the pair."
+        f"{detail}\nDetected COM ports:\n{describe_com_ports()}\n"
+        "Install a virtual serial port program (SerialTool: "
+        "https://www.serialtool.com/_en/download.php or Virtual Serial Port "
+        "Driver: https://www.virtual-serial-port.org/user-guides/standard/installation.html), "
+        "create a connected pair (e.g. COM10 <-> COM11), then re-run; "
+        "or pass --serial COMx for the bridge's end of the pair "
+        "(--list-ports shows what Windows reports)."
     )
 
 
@@ -676,6 +773,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--list", action="store_true", help="list nearby BLE devices and exit")
     parser.add_argument(
+        "--list-ports",
+        action="store_true",
+        help="list serial ports with description/hwid and virtual-port detection, then exit",
+    )
+    parser.add_argument(
         "--serial",
         metavar="PORT",
         help="use an existing serial port (Windows COMx, POSIX /dev/tty*) instead of auto-creating one",
@@ -710,6 +812,9 @@ def main(argv: Optional[list] = None) -> int:
         if args.list:
             require_bleak()
             asyncio.run(list_devices(args))
+            return 0
+        if args.list_ports:
+            print(describe_com_ports(), flush=True)
             return 0
         if not args.dummy:
             require_bleak()

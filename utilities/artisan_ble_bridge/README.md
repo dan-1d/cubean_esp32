@@ -38,21 +38,30 @@ restarts even though the underlying `/dev/pts/N` changes.
 ### Windows (needs a virtual COM port pair)
 
 Windows has no built-in way to create a COM port pair from user-mode code, so
-install the open-source [com0com](https://com0com.sourceforge.net/) null-modem
-emulator once and create a pair:
+install one of these virtual serial port programs and create a `pair` or `virtual  null modem cable`. For example, choose to connect `COM10` to `COM11`.
+
+- [SerialTool](https://www.serialtool.com/_en/download.php)
+- [Virtual Serial Port Driver](https://www.virtual-serial-port.org/user-guides/standard/installation.html)
+
+Then start the bridge:
 
 ```bat
-setupc.exe install PortName=COM10 PortName=COM11
-py artisan_ble_bridge.py
+py artisan_ble_bridge.py --serial COM10
 ```
 
-The bridge detects the pair, opens one end, and tells you which port Artisan
-should use (e.g. `COM11`).
+The bridge opens the port specified (`COM10`).
+Artisan should use the other side (e.g. `COM11`).
+
+Auto-detection (running with no `--serial`) only succeeds when Windows shows
+exactly one virtual pair, and some drivers do not report enough detail for the
+bridge to recognize their ports. In that case keep using `--serial COM10`, or
+run `--list-ports` to see what Windows reports for each COM port.
 
 ## Options (only needed for exceptions)
 
 ```sh
 ./artisan_ble_bridge.py --list              # list nearby BLE devices
+./artisan_ble_bridge.py --list-ports        # list serial ports + virtual-pair detection (diagnostics)
 ./artisan_ble_bridge.py F4:12:FA:11:22:33   # pick a device by address or name
 ./artisan_ble_bridge.py --serial COM10      # explicit port
 ./artisan_ble_bridge.py --dummy             # test the serial side without hardware (CHAN + UNITS;C/F + READ)

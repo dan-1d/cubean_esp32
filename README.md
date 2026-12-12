@@ -359,11 +359,12 @@ I (xxx) cubean_hibean: HiBean subscribed
 
 Connect HiBean/Artisan in TC4 mode: the status lines
 (`0,<ET>,<BT>,<heat>,<fan>`, i.e. TC4 channel 1 = ET, channel 2 = BT) carry the
-synthetic profile and are pushed every
-`CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS` while a client is subscribed (and returned
-for each `READ`). Commands from the client are accepted and logged
-(`cubean_mock: TX (mock) ...`) but never transmitted. The readings are a fixed
-profile, not measurements.
+synthetic profile and, like the production build, are returned for each `READ`
+(HiBean polls). The simulator uses the same stream decision as a real build, so
+setting `CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS` (e.g. 200) additionally pushes a
+status line at that period while a client is subscribed. Commands from the
+client are accepted and logged (`cubean_mock: TX (mock) ...`) but never
+transmitted. The readings are a fixed profile, not measurements.
 
 
 ## Firmware Build System
@@ -585,7 +586,8 @@ TC4/HiBean stream (the same NUS/ASCII dialect Artisan uses) as a serial port, so
 **Artisan Scope in TC4 mode** can connect to the ESP32 over Bluetooth LE. On
 Linux/macOS it creates a PTY and prints the path (plus a stable
 `/tmp/artisan_tc4` symlink); on Windows it uses one end of a virtual COM port
-pair (e.g. com0com) and tells you which port to select in Artisan. With no
+pair (created with e.g. SerialTool or Virtual Serial Port Driver) and tells you
+which port to select in Artisan. With no
 arguments it auto-discovers `CUBEAN_ESP32`, bridges, and reconnects on its own.
 
 ```sh

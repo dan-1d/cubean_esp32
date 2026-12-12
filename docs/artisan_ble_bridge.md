@@ -43,24 +43,19 @@ Those are the same strings described in the reference
 ### Windows: virtual COM port pair
 
 A COM port is a kernel device; user-mode Python cannot create one. Windows
-ships no virtual null-modem, so a driver is required. The recommended free,
-open-source option is **com0com** (a *null-modem emulator*):
+ships no virtual null-modem, so a driver is required. Install one of these
+virtual serial port programs and create a connected pair (e.g. COM10 <-> COM11):
 
-```bat
-:: one-time setup: create a pair COM10 <-> COM11
-setupc.exe install PortName=COM10 PortName=COM11
-```
+* [SerialTool](https://www.serialtool.com/_en/download.php)
+* [Virtual Serial Port Driver](https://www.virtual-serial-port.org/user-guides/standard/installation.html)
 
-Then run the bridge with no arguments. It detects exactly one com0com pair,
-opens the lower-numbered end, and prints the port Artisan should use. If more
-than one pair exists, choose explicitly:
+Then run the bridge with no arguments. It detects exactly one virtual COM port
+pair, opens the lower-numbered end, and prints the port Artisan should use. If
+more than one pair exists, choose explicitly:
 
 ```bat
 py artisan_ble_bridge.py --serial COM10
 ```
-
-Alternatives to com0com: Eterlogic VSPE, HW Virtual Serial Port. All provide the
-same thing — a pair of connected virtual COM ports.
 
 ## Automatic behaviour
 
@@ -68,7 +63,7 @@ same thing — a pair of connected virtual COM ports.
 |---|---|
 | Device selection | scan for `CUBEAN_ESP32` **or** any device advertising `6e400001-…` |
 | Multiple matches | strongest RSSI |
-| Serial endpoint | PTY + stable symlink (POSIX); single com0com pair (Windows) |
+| Serial endpoint | PTY + stable symlink (POSIX); single virtual COM port pair (Windows) |
 | Baud | 115200 (irrelevant for PTYs / virtual pairs) |
 | ESP32 reboot / out of range | reconnect every `--retry` seconds; the serial port stays open |
 | Artisan not reading | stale BLE chunks are dropped (Artisan polls with `READ`) |
@@ -86,8 +81,11 @@ python3 artisan_ble_bridge.py
 python3 artisan_ble_bridge.py --list
 python3 artisan_ble_bridge.py F4:12:FA:11:22:33
 
-# explicit serial endpoint (Windows com0com end, or a real /dev/tty*)
+# explicit serial endpoint (Windows virtual pair end, or a real /dev/tty*)
 python3 artisan_ble_bridge.py --serial COM10
+
+# Windows diagnostics: show COM ports with description/hwid + virtual guess
+python3 artisan_ble_bridge.py --list-ports
 
 # validate the serial/Artisan side with no ESP32 or roaster present
 python3 artisan_ble_bridge.py --dummy
@@ -117,8 +115,13 @@ pyserial>=3.5
 * **`bleak is required`** — `pip install -r requirements.txt`.
 * **No matching BLE device** — use `--list`; pass the advertised name or address.
   On Linux, ensure the user can access Bluetooth (`bluetooth` group / `rfkill`).
-* **Windows: no virtual COM port pair found** — install com0com and create a
-  pair, or pass `--serial COMx`.
+* **Windows: no virtual COM port pair found** — install [SerialTool](https://www.serialtool.com/_en/download.php)
+  or [Virtual Serial Port Driver](https://www.virtual-serial-port.org/user-guides/standard/installation.html)
+  and create a pair, or pass `--serial COMx`. Run `--list-ports` to see what
+  Windows reports for each COM port (description/hwid and whether it is
+  detected as virtual); the auto-detector needs exactly one virtual pair. If
+  several pairs exist, pass `--serial` for the bridge's end and give Artisan the
+  other end.
 * **Artisan does not list `/dev/pts/N`** — point Artisan at the printed symlink
   (`/tmp/artisan_tc4`); some builds only enumerate `/dev/tty*` ports.
 * **Data looks stale in Artisan** — Artisan must poll with `READ`; the ESP32 is
