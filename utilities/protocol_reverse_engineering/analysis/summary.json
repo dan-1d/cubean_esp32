@@ -1,0 +1,922 @@
+{
+  "generated_by": "analyze_sigrok_capture.py",
+  "captures": [
+    {
+      "capture": "logic_bootup_trace--panel_and_roaster.sr",
+      "metadata": {
+        "samplerate": 50000.0,
+        "unitsize": 1,
+        "probes": [
+          "D0",
+          "D1"
+        ],
+        "sigrok_version": "0.6.0-git-6dc55e4",
+        "chunks": [
+          "logic-1-1"
+        ]
+      },
+      "duration_s": 20.0,
+      "channels": [
+        {
+          "probe": "D0",
+          "direction": "control",
+          "samples_per_bit": 5.208333333333333,
+          "effective_samplerate": 50000.0,
+          "transitions": 8109,
+          "decoded_bytes": 1597,
+          "frames": 145,
+          "unframed_bytes": 2,
+          "framing_errors": 0,
+          "bad_frames": 0
+        },
+        {
+          "probe": "D1",
+          "direction": "status",
+          "samples_per_bit": 5.208333333333333,
+          "effective_samplerate": 50000.0,
+          "transitions": 6817,
+          "decoded_bytes": 1506,
+          "frames": 136,
+          "unframed_bytes": 10,
+          "framing_errors": 0,
+          "bad_frames": 0
+        }
+      ],
+      "intervals": {
+        "control_s": 0.09988,
+        "status_s": 0.09984,
+        "control_to_status_s": 0.011639999999999873
+      },
+      "control_transitions": [
+        {
+          "time_s": 5.5944,
+          "frame": "FE EF 00 00 00 00 00 00 AA 55 EC",
+          "filter": 0,
+          "heat": 0,
+          "fan": 0,
+          "mode": 0,
+          "family_nibble": 0,
+          "family": "LOW",
+          "state": 0,
+          "state_name": "Idle"
+        },
+        {
+          "time_s": 5.69436,
+          "frame": "FE EF 05 00 64 14 00 00 AA 55 69",
+          "filter": 5,
+          "heat": 100,
+          "fan": 20,
+          "mode": 0,
+          "family_nibble": 0,
+          "family": "LOW",
+          "state": 0,
+          "state_name": "Idle"
+        },
+        {
+          "time_s": 7.59276,
+          "frame": "FE EF 05 00 64 14 00 20 AA 55 89",
+          "filter": 5,
+          "heat": 100,
+          "fan": 20,
+          "mode": 0,
+          "family_nibble": 32,
+          "family": "LOW",
+          "state": 0,
+          "state_name": "Idle"
+        }
+      ],
+      "temperature": {
+        "first": 18.647933912572306,
+        "last": 17.972754204630704,
+        "min": 17.972754204630704,
+        "max": 18.647933912572306,
+        "first_raw": 3674,
+        "last_raw": 3683
+      },
+      "temperature_by_state": {
+        "0": {
+          "count": 136,
+          "first": 18.647933912572306,
+          "last": 17.972754204630704,
+          "min": 17.972754204630704,
+          "max": 18.647933912572306
+        }
+      },
+      "temperature_switches": [],
+      "status_byte6": {
+        "min": 0,
+        "max": 0,
+        "mean": 0.0,
+        "changes": 0,
+        "bit_fractions": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "corr_temp": null
+      },
+      "reserved_bytes": {
+        "4": [
+          0
+        ],
+        "5": [
+          0
+        ],
+        "6": [
+          0
+        ],
+        "7": [
+          0
+        ]
+      },
+      "drop_event": null,
+      "warnings": []
+    },
+    {
+      "capture": "logic_trace--panel_and_roaster--heat_to_100c.sr",
+      "metadata": {
+        "samplerate": 20000.0,
+        "unitsize": 1,
+        "probes": [
+          "D0",
+          "D1"
+        ],
+        "sigrok_version": "0.6.0-git-6dc55e4",
+        "chunks": [
+          "logic-1-1"
+        ]
+      },
+      "duration_s": 78.208,
+      "channels": [
+        {
+          "probe": "D0",
+          "direction": "control",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 46980,
+          "decoded_bytes": 8613,
+          "frames": 783,
+          "unframed_bytes": 0,
+          "framing_errors": 0,
+          "bad_frames": 0
+        },
+        {
+          "probe": "D1",
+          "direction": "status",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 40034,
+          "decoded_bytes": 8613,
+          "frames": 783,
+          "unframed_bytes": 0,
+          "framing_errors": 0,
+          "bad_frames": 0
+        }
+      ],
+      "intervals": {
+        "control_s": 0.0999,
+        "status_s": 0.0998,
+        "control_to_status_s": 0.011700000000004707
+      },
+      "control_transitions": [
+        {
+          "time_s": 0.0141,
+          "frame": "FE EF 05 00 64 14 02 25 AA 55 90",
+          "filter": 5,
+          "heat": 100,
+          "fan": 20,
+          "mode": 2,
+          "family_nibble": 32,
+          "family": "LOW",
+          "state": 5,
+          "state_name": "Active"
+        },
+        {
+          "time_s": 35.5684,
+          "frame": "FE EF 05 00 64 14 02 35 AA 55 A0",
+          "filter": 5,
+          "heat": 100,
+          "fan": 20,
+          "mode": 2,
+          "family_nibble": 48,
+          "family": "HIGH",
+          "state": 5,
+          "state_name": "Active"
+        }
+      ],
+      "temperature": {
+        "first": 63.08404900302261,
+        "last": 102.36697850165837,
+        "min": 63.08404900302261,
+        "max": 102.36697850165837,
+        "first_raw": 2512,
+        "last_raw": 3548
+      },
+      "temperature_by_state": {
+        "5": {
+          "count": 783,
+          "first": 63.08404900302261,
+          "last": 102.36697850165837,
+          "min": 63.08404900302261,
+          "max": 102.36697850165837
+        }
+      },
+      "temperature_switches": [
+        {
+          "time_s": 35.9796,
+          "raw_before": 2101,
+          "raw_after": 3792,
+          "temp_before": 73.20149172874497,
+          "temp_after": 80.64589644842256,
+          "family_before": "LOW",
+          "family_after": "HIGH",
+          "panel_nibble": 48,
+          "panel_lead_s": 0.4112000000000009
+        }
+      ],
+      "status_byte6": {
+        "min": 12,
+        "max": 14,
+        "mean": 13.029374201787995,
+        "changes": 87,
+        "bit_fractions": [
+          0.789272030651341,
+          0.12005108556832694,
+          1.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "corr_temp": -0.49836482569184026
+      },
+      "reserved_bytes": {
+        "4": [
+          0
+        ],
+        "5": [
+          0
+        ],
+        "6": [
+          12,
+          13,
+          14
+        ],
+        "7": [
+          0
+        ]
+      },
+      "drop_event": null,
+      "warnings": []
+    },
+    {
+      "capture": "logic_trace--panel_and_roaster--initial_heat.sr",
+      "metadata": {
+        "samplerate": 20000.0,
+        "unitsize": 1,
+        "probes": [
+          "D0",
+          "D1"
+        ],
+        "sigrok_version": "0.6.0-git-6dc55e4",
+        "chunks": [
+          "logic-1-1"
+        ]
+      },
+      "duration_s": 57.1904,
+      "channels": [
+        {
+          "probe": "D0",
+          "direction": "control",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 33788,
+          "decoded_bytes": 6303,
+          "frames": 573,
+          "unframed_bytes": 0,
+          "framing_errors": 0,
+          "bad_frames": 0
+        },
+        {
+          "probe": "D1",
+          "direction": "status",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 28862,
+          "decoded_bytes": 6303,
+          "frames": 573,
+          "unframed_bytes": 0,
+          "framing_errors": 0,
+          "bad_frames": 0
+        }
+      ],
+      "intervals": {
+        "control_s": 0.0999,
+        "status_s": 0.0998,
+        "control_to_status_s": 0.011700000000001154
+      },
+      "control_transitions": [
+        {
+          "time_s": 0.0175,
+          "frame": "FE EF 05 00 64 14 00 20 AA 55 89",
+          "filter": 5,
+          "heat": 100,
+          "fan": 20,
+          "mode": 0,
+          "family_nibble": 32,
+          "family": "LOW",
+          "state": 0,
+          "state_name": "Idle"
+        },
+        {
+          "time_s": 14.8046,
+          "frame": "FE EF 05 00 64 14 02 25 AA 55 90",
+          "filter": 5,
+          "heat": 100,
+          "fan": 20,
+          "mode": 2,
+          "family_nibble": 32,
+          "family": "LOW",
+          "state": 5,
+          "state_name": "Active"
+        }
+      ],
+      "temperature": {
+        "first": 18.048507191404017,
+        "last": 41.95501969731017,
+        "min": 17.972754204630704,
+        "max": 41.95501969731017,
+        "first_raw": 3682,
+        "last_raw": 3217
+      },
+      "temperature_by_state": {
+        "0": {
+          "count": 148,
+          "first": 18.048507191404017,
+          "last": 18.124074684254268,
+          "min": 17.972754204630704,
+          "max": 18.42450901755563
+        },
+        "5": {
+          "count": 425,
+          "first": 18.42450901755563,
+          "last": 41.95501969731017,
+          "min": 18.124074684254268,
+          "max": 41.95501969731017
+        }
+      },
+      "temperature_switches": [],
+      "status_byte6": {
+        "min": 0,
+        "max": 29,
+        "mean": 11.322862129144852,
+        "changes": 63,
+        "bit_fractions": [
+          0.418848167539267,
+          0.4048865619546248,
+          0.34205933682373474,
+          0.3368237347294939,
+          0.3769633507853403,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "corr_temp": 0.5195345048497824
+      },
+      "reserved_bytes": {
+        "4": [
+          0
+        ],
+        "5": [
+          0
+        ],
+        "6": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          8,
+          9,
+          10,
+          11,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          29
+        ],
+        "7": [
+          0
+        ]
+      },
+      "drop_event": null,
+      "warnings": []
+    },
+    {
+      "capture": "logic_trace--panel_and_roaster--off-cooling_from_80c_to70c.sr",
+      "metadata": {
+        "samplerate": 20000.0,
+        "unitsize": 1,
+        "probes": [
+          "D0",
+          "D1",
+          "D2",
+          "D3",
+          "D4",
+          "D5",
+          "D6",
+          "D7"
+        ],
+        "sigrok_version": "0.6.0-git-6dc55e4",
+        "chunks": [
+          "logic-1-1"
+        ]
+      },
+      "duration_s": 33.8432,
+      "channels": [
+        {
+          "probe": "D0",
+          "direction": "control",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 18118,
+          "decoded_bytes": 3729,
+          "frames": 339,
+          "unframed_bytes": 0,
+          "framing_errors": 0,
+          "bad_frames": 0
+        },
+        {
+          "probe": "D1",
+          "direction": "status",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 17004,
+          "decoded_bytes": 3727,
+          "frames": 338,
+          "unframed_bytes": 9,
+          "framing_errors": 0,
+          "bad_frames": 0
+        }
+      ],
+      "intervals": {
+        "control_s": 0.0999,
+        "status_s": 0.0998,
+        "control_to_status_s": 0.011700000000001154
+      },
+      "control_transitions": [
+        {
+          "time_s": 0.0617,
+          "frame": "FE EF 05 00 00 64 01 78 AA 55 CE",
+          "filter": 5,
+          "heat": 0,
+          "fan": 100,
+          "mode": 1,
+          "family_nibble": 112,
+          "family": "HIGH",
+          "state": 8,
+          "state_name": "BeanCoolingLowTemp"
+        },
+        {
+          "time_s": 9.4491,
+          "frame": "FE EF 05 00 00 64 01 68 AA 55 BE",
+          "filter": 5,
+          "heat": 0,
+          "fan": 100,
+          "mode": 1,
+          "family_nibble": 96,
+          "family": "LOW",
+          "state": 8,
+          "state_name": "BeanCoolingLowTemp"
+        }
+      ],
+      "temperature": {
+        "first": 81.78699202308125,
+        "last": 73.99637962456897,
+        "min": 73.99637962456897,
+        "max": 81.78699202308125,
+        "first_raw": 3783,
+        "last_raw": 2068
+      },
+      "temperature_by_state": {
+        "8": {
+          "count": 338,
+          "first": 81.78699202308125,
+          "last": 73.99637962456897,
+          "min": 73.99637962456897,
+          "max": 81.78699202308125
+        }
+      },
+      "temperature_switches": [
+        {
+          "time_s": 9.7603,
+          "raw_before": 3803,
+          "raw_after": 1895,
+          "temp_before": 79.16726513333667,
+          "temp_after": 78.16952728967792,
+          "family_before": "HIGH",
+          "family_after": "LOW",
+          "panel_nibble": 96,
+          "panel_lead_s": 0.31120000000000125
+        }
+      ],
+      "status_byte6": {
+        "min": 9,
+        "max": 10,
+        "mean": 9.218934911242604,
+        "changes": 42,
+        "bit_fractions": [
+          0.7810650887573964,
+          0.21893491124260356,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "corr_temp": 0.2604766157965919
+      },
+      "reserved_bytes": {
+        "4": [
+          0
+        ],
+        "5": [
+          0
+        ],
+        "6": [
+          9,
+          10
+        ],
+        "7": [
+          0
+        ]
+      },
+      "drop_event": null,
+      "warnings": []
+    },
+    {
+      "capture": "logic_trace--panel_and_roaster--preheat_to_roast--maybe.sr",
+      "metadata": {
+        "samplerate": 20000.0,
+        "unitsize": 1,
+        "probes": [
+          "D0",
+          "D1"
+        ],
+        "sigrok_version": "0.6.0-git-6dc55e4",
+        "chunks": [
+          "logic-1-1"
+        ]
+      },
+      "duration_s": 5.4784,
+      "channels": [
+        {
+          "probe": "D0",
+          "direction": "control",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 3066,
+          "decoded_bytes": 605,
+          "frames": 55,
+          "unframed_bytes": 0,
+          "framing_errors": 0,
+          "bad_frames": 0
+        },
+        {
+          "probe": "D1",
+          "direction": "status",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 2952,
+          "decoded_bytes": 605,
+          "frames": 55,
+          "unframed_bytes": 0,
+          "framing_errors": 0,
+          "bad_frames": 0
+        }
+      ],
+      "intervals": {
+        "control_s": 0.0999,
+        "status_s": 0.0998,
+        "control_to_status_s": 0.012299999999999978
+      },
+      "control_transitions": [
+        {
+          "time_s": 0.0504,
+          "frame": "FE EF 05 00 00 14 02 31 AA 55 38",
+          "filter": 5,
+          "heat": 0,
+          "fan": 20,
+          "mode": 2,
+          "family_nibble": 48,
+          "family": "HIGH",
+          "state": 1,
+          "state_name": "unlisted/unknown (0x1)"
+        },
+        {
+          "time_s": 3.948,
+          "frame": "FE EF 05 00 64 14 02 36 AA 55 A1",
+          "filter": 5,
+          "heat": 100,
+          "fan": 20,
+          "mode": 2,
+          "family_nibble": 48,
+          "family": "HIGH",
+          "state": 6,
+          "state_name": "ActiveCoolingAuto"
+        }
+      ],
+      "temperature": {
+        "first": 161.02710151092566,
+        "last": 161.02710151092566,
+        "min": 160.98523080618568,
+        "max": 161.15270912342862,
+        "first_raw": 2340,
+        "last_raw": 2340
+      },
+      "temperature_by_state": {
+        "1": {
+          "count": 39,
+          "first": 161.02710151092566,
+          "last": 161.11084065275776,
+          "min": 161.02710151092566,
+          "max": 161.15270912342862
+        },
+        "6": {
+          "count": 16,
+          "first": 161.11084065275776,
+          "last": 161.02710151092566,
+          "min": 160.98523080618568,
+          "max": 161.15270912342862
+        }
+      },
+      "temperature_switches": [],
+      "status_byte6": {
+        "min": 10,
+        "max": 11,
+        "mean": 10.10909090909091,
+        "changes": 4,
+        "bit_fractions": [
+          0.10909090909090909,
+          1.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "corr_temp": 0.05431736496780887
+      },
+      "reserved_bytes": {
+        "4": [
+          0
+        ],
+        "5": [
+          0
+        ],
+        "6": [
+          10,
+          11
+        ],
+        "7": [
+          0
+        ]
+      },
+      "drop_event": null,
+      "warnings": []
+    },
+    {
+      "capture": "logic_trace--panel_and_roaster--roast_to_cool_and_out_of_roast--maybe.sr",
+      "metadata": {
+        "samplerate": 20000.0,
+        "unitsize": 1,
+        "probes": [
+          "D0",
+          "D1"
+        ],
+        "sigrok_version": "0.6.0-git-6dc55e4",
+        "chunks": [
+          "logic-1-1"
+        ]
+      },
+      "duration_s": 12.2624,
+      "channels": [
+        {
+          "probe": "D0",
+          "direction": "control",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 7320,
+          "decoded_bytes": 1352,
+          "frames": 122,
+          "unframed_bytes": 10,
+          "framing_errors": 0,
+          "bad_frames": 0
+        },
+        {
+          "probe": "D1",
+          "direction": "status",
+          "samples_per_bit": 2.0833333333333335,
+          "effective_samplerate": 20000.0,
+          "transitions": 6354,
+          "decoded_bytes": 1342,
+          "frames": 122,
+          "unframed_bytes": 0,
+          "framing_errors": 0,
+          "bad_frames": 0
+        }
+      ],
+      "intervals": {
+        "control_s": 0.0999,
+        "status_s": 0.0998,
+        "control_to_status_s": 0.01170000000000071
+      },
+      "control_transitions": [
+        {
+          "time_s": 0.0652,
+          "frame": "FE EF 05 00 14 55 02 36 AA 55 92",
+          "filter": 5,
+          "heat": 20,
+          "fan": 85,
+          "mode": 2,
+          "family_nibble": 48,
+          "family": "HIGH",
+          "state": 6,
+          "state_name": "ActiveCoolingAuto"
+        },
+        {
+          "time_s": 3.0617,
+          "frame": "FE EF 05 00 14 55 02 3E AA 55 9A",
+          "filter": 5,
+          "heat": 20,
+          "fan": 85,
+          "mode": 2,
+          "family_nibble": 48,
+          "family": "HIGH",
+          "state": 14,
+          "state_name": "BeanCoolingHighTemp"
+        },
+        {
+          "time_s": 6.2621,
+          "frame": "FE EF 05 00 00 55 02 3E AA 55 86",
+          "filter": 5,
+          "heat": 0,
+          "fan": 85,
+          "mode": 2,
+          "family_nibble": 48,
+          "family": "HIGH",
+          "state": 14,
+          "state_name": "BeanCoolingHighTemp"
+        }
+      ],
+      "temperature": {
+        "first": 182.26966641512342,
+        "last": 183.1894210413467,
+        "min": 182.094915890133,
+        "max": 183.2333182100724,
+        "first_raw": 1839,
+        "last_raw": 1818
+      },
+      "temperature_by_state": {
+        "6": {
+          "count": 30,
+          "first": 182.26966641512342,
+          "last": 182.48830001326886,
+          "min": 182.094915890133,
+          "max": 182.48830001326886
+        },
+        "14": {
+          "count": 92,
+          "first": 182.48830001326886,
+          "last": 183.1894210413467,
+          "min": 182.48830001326886,
+          "max": 183.2333182100724
+        }
+      },
+      "temperature_switches": [],
+      "status_byte6": {
+        "min": 10,
+        "max": 11,
+        "mean": 10.024590163934427,
+        "changes": 2,
+        "bit_fractions": [
+          0.02459016393442623,
+          1.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "corr_temp": -0.050611092967184454
+      },
+      "reserved_bytes": {
+        "4": [
+          0
+        ],
+        "5": [
+          0
+        ],
+        "6": [
+          10,
+          11
+        ],
+        "7": [
+          0
+        ]
+      },
+      "drop_event": {
+        "time_s": 3.0617,
+        "control_index": 30,
+        "previous_state": 6,
+        "control_values": {
+          "2": [
+            5
+          ],
+          "3": [
+            0
+          ],
+          "4": [
+            20
+          ],
+          "5": [
+            85
+          ],
+          "6": [
+            2
+          ],
+          "7": [
+            54,
+            62
+          ],
+          "8": [
+            170
+          ],
+          "9": [
+            85
+          ]
+        },
+        "status_values": {
+          "2": [
+            7
+          ],
+          "3": [
+            36,
+            37,
+            40,
+            41,
+            42,
+            46,
+            48,
+            49,
+            51
+          ],
+          "4": [
+            0
+          ],
+          "5": [
+            0
+          ],
+          "6": [
+            10
+          ],
+          "7": [
+            0
+          ],
+          "8": [
+            170
+          ],
+          "9": [
+            85
+          ]
+        },
+        "status_raws": [
+          1828,
+          1829,
+          1832,
+          1833,
+          1834,
+          1838,
+          1840,
+          1841,
+          1843
+        ],
+        "status_frames": 40
+      },
+      "warnings": []
+    }
+  ]
+}
