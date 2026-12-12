@@ -1,7 +1,8 @@
 /*
  * Host unit tests for the Cubean metric handler's temperature decoding.
  *
- * Built and run by `make test-metric` (host g++, no ESP-IDF, no FreeRTOS).
+ * Built and run by `make test-temperature-decode` (host g++, no ESP-IDF, no
+ * FreeRTOS).
  *
  * The LOW and HIGH curves are two ADC ranges of the same probe. Around the ~80 C
  * hand-off the roaster's raw code jumps, and the same code reads ~80 C on HIGH

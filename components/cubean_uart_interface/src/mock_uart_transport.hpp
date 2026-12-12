@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "cubean_frames.hpp"
+#include "cubean_mock_roaster.hpp"
 #include "cubean_uart_interface.hpp"
 
 #include "freertos/FreeRTOS.h"
@@ -32,19 +33,24 @@ class MockUartInterface : public CubeanUartInterface
     }
     bool monitoring_panel() const override
     {
-        return false;
+        // The mock emits a synthetic factory-panel stream. Report it as the
+        // panel tap in monitor-only mode so the TC4 status line echoes the
+        // simulated heat/fan setpoints (roast: 100/20, cooling: 0/100).
+        return config_.mock_emit_panel && config_.mode == Mode::MonitorOnly;
     }
 
   private:
     static void task_entry(void *arg);
     void loop();
-    void publish(std::uint16_t temperature_raw);
+    void publish_panel(const MockSample &sample);
+    void publish_status(const MockSample &sample);
 
     CubeanUartConfig config_{};
     TaskHandle_t task_ = nullptr;
     volatile bool running_ = false;
     volatile bool exited_ = false;
-    std::size_t profile_index_ = 0;
+    MockRoasterProfile profile_{};
+    std::uint32_t elapsed_ms_ = 0;
 };
 
 } // namespace cubean

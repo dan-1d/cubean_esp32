@@ -6,7 +6,7 @@
 # container described by compose.yaml, so the host needs nothing but docker.
 #
 # Override variables on the command line, e.g.
-#   make build IDF_VERSION=v6.1.1 TARGET=esp32s3 PORT=/dev/ttyACM0
+#   make build-roastersim IDF_VERSION=v6.1.1 TARGET=esp32s3 PORT=/dev/ttyACM0
 
 IDF_VERSION ?= v6.1.1
 PORT        ?= /dev/ttyACM0
@@ -71,15 +71,15 @@ PROD_BUILD      ?= build-production
 PROD_SDKCONFIG  ?= sdkconfig.production
 PROD_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.production.defaults
 
-.PHONY: help image shell idf set-target configure compile build menuconfig \
-        flash monitor flash-monitor erase size clean fullclean fmt lint check-port test-pid test-tc4 test-metric test-led \
+.PHONY: help image shell idf set-target configure-roastersim compile-roastersim build-roastersim menuconfig-roastersim \
+        flash-roastersim monitor-roastersim flash-monitor-roastersim erase size clean fullclean fmt lint check-port test-pid test-tc4 test-temperature-decode test-mock-roaster test-led \
         test-curve-toggle test-usb-lines \
-        qemu-configure qemu qemu-console qemu-menuconfig sim-qemu sim-qemu-run \
-        prod-configure production prod-menuconfig prod-flash
+        configure-qemu run-qemu console-qemu menuconfig-qemu sim-qemu run-sim-qemu-reuse \
+        configure-production build-production menuconfig-production flash-production
 
 help: ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
-	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
+	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-28s %s\n", $$1, $$2}'
 
 image: ## build the docker image (stage "dev" on top of espressif/idf)
 	$(IMAGE_BUILD)
@@ -93,22 +93,22 @@ idf: ## run an arbitrary idf.py command: make idf ARGS="--version"
 set-target: ## select the chip target and regenerate sdkconfig (default esp32s3)
 	$(COMPOSE) run --rm idf idf.py set-target $(TARGET)
 
-configure: ## configure the CMake build tree only (cmake -B build -G Ninja)
+configure-roastersim: ## configure the simulated-roaster CMake build tree (cmake -B build -G Ninja)
 	$(COMPOSE) run --rm idf cmake -B build -G Ninja -DIDF_TARGET=$(TARGET)
 
-compile: ## compile the already-configured CMake build tree (cmake --build build)
+compile-roastersim: ## compile the simulated-roaster CMake build tree (cmake --build build)
 	$(COMPOSE) run --rm idf cmake --build build
 
-build: ## configure and build the firmware (idf.py build, i.e. CMake + Ninja)
+build-roastersim: ## configure and build the simulated-roaster firmware (idf.py build)
 	$(COMPOSE) run --rm idf idf.py build
 
-qemu-configure: ## configure the separate QEMU build tree and sdkconfig
+configure-qemu: ## configure the separate QEMU build tree and sdkconfig
 	$(COMPOSE) run --rm idf cmake -B $(QEMU_BUILD) -G Ninja \
 	  -DIDF_TARGET=$(TARGET) \
 	  -DSDKCONFIG=$(QEMU_SDKCONFIG) \
 	  -DSDKCONFIG_DEFAULTS="$(QEMU_SDKCONFIG_DEFAULTS)"
 
-qemu: qemu-configure ## build and run the firmware in QEMU with the IDF monitor
+run-qemu: configure-qemu ## build and run the firmware in QEMU with the IDF monitor
 	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) qemu monitor
 
 # The simulator and QEMU run together in one container. QEMU is started in the
@@ -119,7 +119,7 @@ qemu: qemu-configure ## build and run the firmware in QEMU with the IDF monitor
 # SIGINT, the trap tears down QEMU + simulator, and the shell returns to the
 # host. `--ticks 300` still stops the frame stream after ~60 s; the firmware
 # and QEMU keep running until you press Ctrl-C.
-sim-qemu: qemu-configure ## run QEMU + the roaster simulator together (UART1; Ctrl-C to quit)
+sim-qemu: configure-qemu ## run QEMU + the roaster simulator together (UART1; Ctrl-C to quit)
 	$(COMPOSE) run -it --rm idf bash -lc '\
 	  rm -f /project/$(QEMU_BUILD)/roaster.sock; \
 	  python3 utilities/cubean_simulator.py \
@@ -135,11 +135,11 @@ sim-qemu: qemu-configure ## run QEMU + the roaster simulator together (UART1; Ct
 	  wait $$qemu; rc=$$?; \
 	  kill $$sim 2>/dev/null; wait $$sim 2>/dev/null; exit $$rc'
 
-# Same as sim-qemu but without the qemu-configure prerequisite: it reuses an
+# Same as sim-qemu but without the configure-qemu prerequisite: it reuses an
 # existing $(QEMU_BUILD) tree and lets idf.py's own (no-op) build step decide
-# whether anything has to be rebuilt. Run `make sim-qemu` (or `make qemu`) once
-# first to generate $(QEMU_BUILD)/qemu_flash.bin.
-sim-qemu-run: ## run QEMU + simulator on the existing build (skips configure; Ctrl-C to quit)
+# whether anything has to be rebuilt. Run `make sim-qemu` (or `make run-qemu`)
+# once first to generate $(QEMU_BUILD)/qemu_flash.bin.
+run-sim-qemu-reuse: ## run QEMU + simulator on the existing build (skips configure; Ctrl-C to quit)
 	$(COMPOSE) run -it --rm idf bash -lc '\
 	  rm -f /project/$(QEMU_BUILD)/roaster.sock; \
 	  python3 utilities/cubean_simulator.py \
@@ -155,32 +155,32 @@ sim-qemu-run: ## run QEMU + simulator on the existing build (skips configure; Ct
 	  wait $$qemu; rc=$$?; \
 	  kill $$sim 2>/dev/null; wait $$sim 2>/dev/null; exit $$rc'
 
-qemu-console: qemu-configure ## build and run QEMU's own stdio console (exit: Ctrl-A q)
+console-qemu: configure-qemu ## build and run QEMU's own stdio console (exit: Ctrl-A q)
 	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) qemu
 
-qemu-menuconfig: qemu-configure ## configure the QEMU build (sdkconfig.qemu)
+menuconfig-qemu: configure-qemu ## configure the QEMU build (sdkconfig.qemu)
 	$(COMPOSE) run --rm idf idf.py -B $(QEMU_BUILD) menuconfig
 
-prod-configure: ## configure the production build tree (real UART, console off)
+configure-production: ## configure the production build tree (real UART, console off)
 	$(COMPOSE) run --rm idf cmake -B $(PROD_BUILD) -G Ninja \
 	  -DIDF_TARGET=$(TARGET) \
 	  -DSDKCONFIG=$(PROD_SDKCONFIG) \
 	  -DSDKCONFIG_DEFAULTS="$(PROD_SDKCONFIG_DEFAULTS)"
 
-production: prod-configure ## build the production firmware (monitor-only UART -> BLE/USB)
+build-production: configure-production ## build the production firmware (monitor-only UART -> BLE/USB)
 	$(COMPOSE) run --rm idf idf.py -B $(PROD_BUILD) build
 
-prod-menuconfig: prod-configure ## menuconfig for the production build (sdkconfig.production)
+menuconfig-production: configure-production ## menuconfig for the production build (sdkconfig.production)
 	$(COMPOSE) run --rm idf idf.py -B $(PROD_BUILD) menuconfig
 
 # The flash service's working dir is $(BUILD_DIR); pin it to the production tree
 # so @flash_args and the ELF resolve under build-production/.
-prod-flash: BUILD_DIR = $(PROD_BUILD)
-prod-flash: check-port production ## build + flash the production firmware
+flash-production: BUILD_DIR = $(PROD_BUILD)
+flash-production: check-port build-production ## build + flash the production firmware
 	$(RUN_FLASH) $(ESPTOOL) --baud $(FLASH_BAUD) \
 	  --before=default-reset --after=hard-reset write-flash @flash_args
 
-menuconfig: ## open the interactive project configuration
+menuconfig-roastersim: ## open the interactive project configuration for the simulated roaster
 	$(COMPOSE) run --rm idf idf.py menuconfig
 
 check-port: ## internal: verify the serial/JTAG device and the device engine
@@ -196,7 +196,7 @@ check-port: ## internal: verify the serial/JTAG device and the device engine
 	  *desktop*) \
 	    echo "error: docker context '$(DEVICE_CONTEXT)' is Docker Desktop."; \
 	    echo "       Its engine runs in a VM, so host USB devices like $(PORT) cannot be mapped."; \
-	    echo "       Use the native engine instead, e.g. 'make flash DEVICE_CONTEXT=default'."; \
+	    echo "       Use the native engine instead, e.g. 'make flash-roastersim DEVICE_CONTEXT=default'."; \
 	    exit 1;; \
 	esac
 	@docker --context $(DEVICE_CONTEXT) info >/dev/null 2>&1 || { \
@@ -204,15 +204,15 @@ check-port: ## internal: verify the serial/JTAG device and the device engine
 	  echo "       Is the native docker daemon running?"; \
 	  exit 1; }
 
-flash: check-port build ## build, then flash over the USB-serial/JTAG port
+flash-roastersim: check-port build-roastersim ## build simulated-roaster firmware, then flash over USB-serial/JTAG
 	$(RUN_FLASH) $(ESPTOOL) --baud $(FLASH_BAUD) \
 	  --before=default-reset --after=hard-reset write-flash @flash_args
 
-monitor: check-port ## attach the serial monitor (exit with Ctrl+])
+monitor-roastersim: check-port ## attach the serial monitor for the simulated-roaster firmware (exit: Ctrl+])
 	$(RUN_FLASH) python -m esp_idf_monitor --target $(TARGET) \
 	  --port $(PORT) --baud $(MONITOR_BAUD) $(PROJECT).elf
 
-flash-monitor: flash monitor ## build + flash, then attach the serial monitor
+flash-monitor-roastersim: flash-roastersim monitor-roastersim ## build + flash the simulated-roaster firmware, then monitor
 
 erase: check-port ## erase the whole flash
 	$(RUN_FLASH) $(ESPTOOL) erase-flash
@@ -254,13 +254,23 @@ test-tc4: ## build and run the TC4/HiBean codec host unit tests (no device neede
 	  components/cubean_tc4_protocol/test_host/tc4_tests.cpp \
 	  -o /tmp/cubean_tc4_tests && /tmp/cubean_tc4_tests'
 
-test-metric: ## build and run the metric-handler temperature-decode host tests (no device needed)
+test-temperature-decode: ## build and run the temperature-decode host tests (no device needed)
 	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \
 	  -Icomponents/cubean_metric_handler/include \
 	  -Icomponents/cubean_uart_interface/include \
 	  components/cubean_metric_handler/src/cubean_metric_handler.cpp \
 	  components/cubean_metric_handler/test_host/metric_tests.cpp \
 	  -o /tmp/cubean_metric_tests && /tmp/cubean_metric_tests'
+
+test-mock-roaster: ## build and run the mock roaster/panel scenario host tests (no device needed)
+	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \
+	  -Icomponents/cubean_uart_interface/include \
+	  -Icomponents/cubean_metric_handler/include \
+	  components/cubean_uart_interface/src/cubean_mock_roaster.cpp \
+	  components/cubean_uart_interface/src/cubean_frames.cpp \
+	  components/cubean_metric_handler/src/cubean_metric_handler.cpp \
+	  components/cubean_uart_interface/test_host/mock_roaster_tests.cpp \
+	  -o /tmp/cubean_mock_roaster_tests && /tmp/cubean_mock_roaster_tests'
 
 test-curve-toggle: ## build and run the curve-button toggle host tests (no device needed)
 	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \

@@ -387,8 +387,8 @@ idf_component_register(
 ## 10. Validation
 
 - `make fmt` — clang-format (ESP-IDF style).
-- `make build` — hardware tree compiles/links.
-- `make qemu-configure && make compile` — QEMU tree compiles.
+- `make build-roastersim` — hardware tree compiles/links.
+- `make configure-qemu && cmake --build build-qemu` — QEMU tree compiles.
 - `make sim-qemu` — RX path against `utilities/cubean_simulator.py`
   (temperature sweep `8,10,...`) and TX path logged by the simulator.
 - Host-side assertions (frames/parser) can validate `checksum`,

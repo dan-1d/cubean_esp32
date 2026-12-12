@@ -69,4 +69,50 @@ menu "Cubean BLE stream (HiBean)"
             These frames update the cached temperature pushed to HiBean over
             BLE.
 
+    choice CUBEAN_BLE_DUMMY_PROFILE
+        prompt "Dummy roaster temperature profile"
+        depends on CUBEAN_BLE_DUMMY_SOURCE
+        default CUBEAN_BLE_DUMMY_PROFILE_FULL_ROAST
+        help
+            The mock roaster emits both roaster status frames and factory-panel
+            control frames. The panel frame carries the LOW/HIGH ADC family
+            nibble, so the firmware's normal MetricHandler decodes the
+            temperature exactly as it would on the real link.
+
+        config CUBEAN_BLE_DUMMY_PROFILE_FULL_ROAST
+            bool "Full roast (16 -> 180 -> 70 -> 110 -> 160 -> 194 -> 130 C with heat/fan)"
+        config CUBEAN_BLE_DUMMY_PROFILE_NORMAL_PREHEAT
+            bool "Normal preheat (16 C -> 180 C)"
+        config CUBEAN_BLE_DUMMY_PROFILE_HOT_START
+            bool "Hot start (90 C -> 180 C)"
+        config CUBEAN_BLE_DUMMY_PROFILE_DROP
+            bool "Drop (190 C -> 60 C)"
+        config CUBEAN_BLE_DUMMY_PROFILE_HOT_CHARGE
+            bool "Hot charge (180 C -> 70 C -> 150 C)"
+        config CUBEAN_BLE_DUMMY_PROFILE_LEGACY_RAMP
+            bool "Legacy ping-pong ramp (80 C -> 260 C)"
+    endchoice
+
+    config CUBEAN_BLE_DUMMY_RATE_DECI_C_PER_S
+        int "Dummy temperature rate (0.1 C/s)"
+        depends on CUBEAN_BLE_DUMMY_SOURCE
+        range 1 200
+        default 50
+        help
+            Maximum simulated temperature change, in tenths of a degree per
+            second, for the ramp scenarios (normal preheat, hot start, drop,
+            hot charge). At the default 200 ms frame interval 50 (5.0 C/s)
+            gives at most 1 C per frame. The full-roast profile ignores this
+            and follows its own keyframe timeline.
+
+    config CUBEAN_BLE_DUMMY_EMIT_PANEL
+        bool "Emit synthetic factory-panel control frames"
+        depends on CUBEAN_BLE_DUMMY_SOURCE
+        default y
+        help
+            Publish controller -> roaster panel frames alongside the roaster
+            status frames. Their [7] family nibble selects the LOW or HIGH
+            temperature curve in the firmware. Leave enabled; only disable it
+            to exercise the automatic (panel-less) curve selection.
+
 endmenu

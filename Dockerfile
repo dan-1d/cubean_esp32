@@ -10,7 +10,7 @@
 #
 # Build the environment:   make image
 # Open a shell:            make shell
-# Build the firmware:      make build
+# Build the firmware:      make build-roastersim
 
 ARG IDF_VERSION=v6.1.1
 

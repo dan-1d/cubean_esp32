@@ -140,12 +140,12 @@ banner as line noise only.
 
 ```sh
 make set-target                                  # esp32s3
-make menuconfig                                  # see below
-make build
-make flash-monitor                               # PORT=/dev/ttyACM0 by default
+make menuconfig-roastersim                                  # see below
+make build-roastersim
+make flash-monitor-roastersim                               # PORT=/dev/ttyACM0 by default
 ```
 
-In `make menuconfig`:
+In `make menuconfig-roastersim`:
 
 - *Cubean USB-Serial TC4 (direct to host)* → **Start the direct USB-Serial/JTAG
   TC4 bridge in app_main** (`CONFIG_CUBEAN_USB_SERIAL_ENABLE`).
@@ -190,8 +190,8 @@ default dummy-source build feeds both the same synthetic profile.
 
 ## Validation
 
-- `make build` — the hardware tree compiles the `usb_serial_jtag` transport.
-- `make qemu-configure && cmake --build build-qemu` — QEMU does not emulate
+- `make build-roastersim` — the hardware tree compiles the `usb_serial_jtag` transport.
+- `make configure-qemu && cmake --build build-qemu` — QEMU does not emulate
   USB-Serial/JTAG, so the option is left off and the driver is simply never
   started; the firmware still links.
 - On hardware: open the port in Artisan TC4 mode and confirm status lines stream

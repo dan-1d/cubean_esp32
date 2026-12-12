@@ -93,7 +93,7 @@ them over a separate JSON/WebSocket API rather than the TC4 `READ` line.
 
 ## Configuration
 
-`make menuconfig` → **Cubean BLE stream (HiBean)**:
+`make menuconfig-roastersim` → **Cubean BLE stream (HiBean)**:
 
 - `CUBEAN_BLE_ENABLE` — start the bridge from `app_main` (requires Bluetooth +
   NimBLE; default `y` when Bluetooth is available).
@@ -108,8 +108,8 @@ so the BLE component compiles a null stream there and the firmware still links.
 
 ## Validation
 
-- `make build` — hardware tree (NimBLE backend) compiles and links.
-- `make qemu-configure` + `cmake --build build-qemu` — emulated tree (null stream)
+- `make build-roastersim` — hardware tree (NimBLE backend) compiles and links.
+- `make configure-qemu` + `cmake --build build-qemu` — emulated tree (null stream)
   compiles and links.
 - Host-side: `cubean_tc4_protocol` is pure C++ and its status/command codec can be
   compiled and asserted with a normal C++17 compiler (no ESP-IDF required).

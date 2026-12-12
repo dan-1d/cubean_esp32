@@ -56,10 +56,29 @@ extern "C" void cubean_bridge_demo_start(void)
 #endif
 
 #if defined(CONFIG_CUBEAN_BLE_DUMMY_SOURCE)
-    // No hardware: the mock transport synthesises roaster frames. This feeds both
-    // the BLE and the USB transport, so either host sees the synthetic profile.
+    // No hardware: the mock transport synthesises both the roaster status frames
+    // and the factory-panel control frames. This feeds both the BLE and the USB
+    // transport, so either host sees the synthetic profile.
     uart_config.transport = cubean::Transport::Mock;
     uart_config.mock_interval_ms = CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS;
+#if defined(CONFIG_CUBEAN_BLE_DUMMY_PROFILE_HOT_START)
+    uart_config.mock_scenario = cubean::MockScenario::HotStart;
+#elif defined(CONFIG_CUBEAN_BLE_DUMMY_PROFILE_DROP)
+    uart_config.mock_scenario = cubean::MockScenario::Drop;
+#elif defined(CONFIG_CUBEAN_BLE_DUMMY_PROFILE_HOT_CHARGE)
+    uart_config.mock_scenario = cubean::MockScenario::HotCharge;
+#elif defined(CONFIG_CUBEAN_BLE_DUMMY_PROFILE_LEGACY_RAMP)
+    uart_config.mock_scenario = cubean::MockScenario::LegacyRamp;
+#elif defined(CONFIG_CUBEAN_BLE_DUMMY_PROFILE_NORMAL_PREHEAT)
+    uart_config.mock_scenario = cubean::MockScenario::NormalPreheat;
+#else
+    uart_config.mock_scenario = cubean::MockScenario::FullRoast;
+#endif
+    uart_config.mock_rate_c_per_s = static_cast<float>(CONFIG_CUBEAN_BLE_DUMMY_RATE_DECI_C_PER_S) / 10.0f;
+    uart_config.mock_emit_panel = CONFIG_CUBEAN_BLE_DUMMY_EMIT_PANEL;
+    // The legacy profile keeps its original ping-pong behaviour; the scenario
+    // profiles hold at their target so the published temperature never jumps.
+    uart_config.mock_loop = (uart_config.mock_scenario == cubean::MockScenario::LegacyRamp);
 #else
     uart_config.transport = cubean::Transport::Pins;
 #endif
@@ -121,11 +140,13 @@ extern "C" void cubean_bridge_demo_start(void)
 
     cubean::Tc4BridgeConfig bridge_config;
 #if defined(CONFIG_CUBEAN_BLE_DUMMY_SOURCE)
-    // Push a status line periodically (no READ needed) and decode the synthetic
-    // raw ramp with the HIGH curve for a smooth 80..260 C profile.
+    // Push a status line periodically (no READ needed). The mock panel frame
+    // supplies the LOW/HIGH family nibble, so decoding stays on the normal
+    // panel-authoritative path rather than forcing one curve.
     bridge_config.stream_status = true;
     bridge_config.stream_interval_ms = CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS;
-    bridge_config.curve = cubean::TemperatureCurve::High;
+    bridge_config.curve = cubean::TemperatureCurve::Auto;
+    bridge_config.use_panel_curve = true;
 #elif CONFIG_CUBEAN_BLE_ENABLE
     bridge_config.stream_status = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS > 0;
     bridge_config.stream_interval_ms = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS;

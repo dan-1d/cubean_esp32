@@ -25,6 +25,12 @@ CONFIG_BT_NIMBLE_GATT_SERVER=y
 CONFIG_CUBEAN_BLE_ENABLE=y
 CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y
 CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS=200
+# Mock roaster/panel scenario: full roast (16 -> 180 -> 70 -> 110 -> 160 ->
+# 194 -> 130 C with heat/fan interpolation). Switch to another
+# CUBEAN_BLE_DUMMY_PROFILE_* option to exercise the other profiles.
+CONFIG_CUBEAN_BLE_DUMMY_PROFILE_FULL_ROAST=y
+CONFIG_CUBEAN_BLE_DUMMY_RATE_DECI_C_PER_S=50
+CONFIG_CUBEAN_BLE_DUMMY_EMIT_PANEL=y
 
 # Direct USB-Serial/JTAG TC4 link to the host computer (Artisan). It runs at the
 # same time as the BLE path: both share one roaster link and one bridge, so a

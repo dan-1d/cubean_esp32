@@ -10,6 +10,7 @@ idf_component_register(
         "src/cubean_frame_parser.cpp"
         "src/uart_transport.cpp"
         "src/mock_uart_transport.cpp"
+        "src/cubean_mock_roaster.cpp"
         "src/cubean_uart_interface.cpp"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES esp_driver_uart freertos log)

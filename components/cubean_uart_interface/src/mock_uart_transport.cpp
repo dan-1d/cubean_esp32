@@ -21,16 +21,21 @@ namespace
 {
 const char *TAG = "cubean_mock";
 
-/*
- * Synthetic roast profile: temperature_raw codes that the HIGH-family curve
- * decodes to 80, 90, ... 260 degrees Celsius (the monotonic branch). Emitting
- * this ramp while the bridge uses TemperatureCurve::High produces a smooth
- * rising/falling bean temperature for HiBean / Artisan.
- */
-constexpr std::uint16_t TEMP_RAW_PROFILE[] = {
-    3797, 3705, 3582, 3429, 3250, 3049, 2832, 2602, 2365, 2126, 1891, 1666, 1454, 1262, 1094, 952, 842, 764, 721,
-};
-constexpr std::size_t PROFILE_LEN = sizeof(TEMP_RAW_PROFILE) / sizeof(TEMP_RAW_PROFILE[0]);
+const char *scenario_name(MockScenario scenario)
+{
+    switch (scenario)
+    {
+    case MockScenario::NormalPreheat:
+        return "normal preheat (16 -> 180 C)";
+    case MockScenario::HotStart:
+        return "hot start (90 -> 180 C)";
+    case MockScenario::Drop:
+        return "drop (190 -> 60 C)";
+    case MockScenario::LegacyRamp:
+    default:
+        return "legacy ramp (80 -> 260 C)";
+    }
+}
 
 } // namespace
 
@@ -42,7 +47,12 @@ bool MockUartInterface::start(const CubeanUartConfig &config)
     }
 
     config_ = config;
-    profile_index_ = 0;
+    MockProfileConfig profile_config;
+    profile_config.scenario = config.mock_scenario;
+    profile_config.rate_c_per_s = config.mock_rate_c_per_s;
+    profile_config.loop = config.mock_loop;
+    profile_.reset(profile_config);
+    elapsed_ms_ = 0;
     exited_ = false;
     running_ = true;
 
@@ -55,7 +65,9 @@ bool MockUartInterface::start(const CubeanUartConfig &config)
         return false;
     }
 
-    ESP_LOGI(TAG, "mock roaster started (no UART, %d ms between frames)", config_.mock_interval_ms);
+    ESP_LOGI(TAG, "mock roaster started: %s, %.1f C/s, %d ms frames, panel frames %s",
+             scenario_name(config_.mock_scenario), static_cast<double>(config_.mock_rate_c_per_s),
+             config_.mock_interval_ms, config_.mock_emit_panel ? "enabled" : "disabled");
     return true;
 }
 
@@ -99,36 +111,64 @@ void MockUartInterface::task_entry(void *arg)
 void MockUartInterface::loop()
 {
     const int interval = config_.mock_interval_ms > 0 ? config_.mock_interval_ms : 200;
-    int direction = 1;
 
     while (running_)
     {
-        publish(TEMP_RAW_PROFILE[profile_index_]);
+        const MockSample sample = profile_.next(elapsed_ms_);
 
-        // Ping-pong so the bean temperature rises then falls again.
-        if (direction > 0 && profile_index_ + 1 >= PROFILE_LEN)
+        if (!profile_.self_check(sample))
         {
-            direction = -1;
+            ESP_LOGW(TAG, "mock profile self-check failed at %.1f C raw=0x%04X family=0x%02X",
+                     static_cast<double>(sample.temperature_c), static_cast<unsigned>(sample.temperature_raw),
+                     static_cast<unsigned>(sample.family));
         }
-        else if (direction < 0 && profile_index_ == 0)
-        {
-            direction = 1;
-        }
-        profile_index_ = static_cast<std::size_t>(static_cast<int>(profile_index_) + direction);
 
+        // Publish the panel frame first so its family nibble is already fresh
+        // when the bridge decodes the status frame below.
+        if (config_.mock_emit_panel)
+        {
+            publish_panel(sample);
+        }
+        publish_status(sample);
+
+        if ((elapsed_ms_ % 5000) == 0)
+        {
+            ESP_LOGI(TAG, "mock: target=%.1f C raw=0x%04X family=0x%02X state=0x%X mode=0x%02X",
+                     static_cast<double>(sample.temperature_c), static_cast<unsigned>(sample.temperature_raw),
+                     static_cast<unsigned>(sample.family), static_cast<unsigned>(sample.state),
+                     static_cast<unsigned>(sample.mode));
+        }
+
+        elapsed_ms_ += static_cast<std::uint32_t>(interval);
         vTaskDelay(pdMS_TO_TICKS(interval));
     }
 
     exited_ = true;
 }
 
-void MockUartInterface::publish(std::uint16_t temperature_raw)
+void MockUartInterface::publish_panel(const MockSample &sample)
+{
+    ControllerToRoasterFrame frame;
+    frame.filter = 5;
+    frame.heat = sample.heat;
+    frame.fan = sample.fan;
+    frame.mode = sample.mode;
+    frame.family = sample.family;
+    frame.state = sample.state;
+
+    if (listener_ != nullptr)
+    {
+        listener_->on_control_frame(frame);
+    }
+}
+
+void MockUartInterface::publish_status(const MockSample &sample)
 {
     std::array<std::uint8_t, FRAME_LEN> raw{};
     raw[0] = H1;
     raw[1] = H2;
-    raw[2] = static_cast<std::uint8_t>((temperature_raw >> 8) & 0xFF);
-    raw[3] = static_cast<std::uint8_t>(temperature_raw & 0xFF);
+    raw[2] = static_cast<std::uint8_t>((sample.temperature_raw >> 8) & 0xFF);
+    raw[3] = static_cast<std::uint8_t>(sample.temperature_raw & 0xFF);
     raw[4] = 0x00;
     raw[5] = 0x00;
     raw[6] = 0x00;

@@ -5,6 +5,8 @@
  */
 #pragma once
 
+#include "cubean_mock_roaster.hpp"
+
 namespace cubean
 {
 
@@ -112,6 +114,23 @@ struct CubeanUartConfig
 
     // Transport::Mock only: period between synthetic roaster status frames.
     int mock_interval_ms = 200;
+
+    // Transport::Mock only: which temperature profile to synthesise.
+    MockScenario mock_scenario = MockScenario::FullRoast;
+
+    // Maximum simulated temperature change, in degrees Celsius per second.
+    // At the default 200 ms cadence 5 C/s gives <= 1 C per frame.
+    float mock_rate_c_per_s = 5.0f;
+
+    // Also synthesise the factory-panel control frames. The panel frame carries
+    // the LOW/HIGH family nibble that tells the decoder which ADC range the
+    // status frame's raw code belongs to. Enable it whenever the mock roaster
+    // is used (the bridge's use_panel_curve path is authoritative then).
+    bool mock_emit_panel = true;
+
+    // Restart the profile after it reaches its target. Disabled by default so
+    // the published temperature never jumps; the profile holds at the target.
+    bool mock_loop = false;
 };
 
 } // namespace cubean

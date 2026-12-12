@@ -87,7 +87,7 @@ In monitor mode both lines are inputs, so the `cubean_uart_interface` component
 opens **two RX-only UARTs**: the roaster status stream on `UART0` (GPIO43) and the
 factory panel's command stream on `UART1` (GPIO44). Both TX pins are left
 unassigned. Transmitting is disabled (`can_transmit() == false`, `send()` returns
-`false`). Select the mode in `make menuconfig` → *Cubean UART interface* →
+`false`). Select the mode in `make menuconfig-roastersim` → *Cubean UART interface* →
 *Operating mode* (or via `CONFIG_CUBEAN_UART_MODE_MONITOR`); the panel endpoint is
 configured with `CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 44) and
 `CONFIG_CUBEAN_UART_PANEL_PORT` (default 1, must differ from the roaster UART
@@ -147,7 +147,7 @@ and can report ~8 °C for a roaster above ~80 °C. The ESP32-S3-Zero BOOT/"B" bu
 The button is polled by `cubean_curve_button` (20 ms poll, 60 ms debounce) and
 sets the curve through `Tc4Bridge::set_temperature_curve()`. Each press is logged
 (`button pressed: temperature curve -> HIGH (upper range)`). Configure it in
-`make menuconfig` → *Cubean curve button* (`CONFIG_CUBEAN_CURVE_BUTTON_*`). The
+`make menuconfig-roastersim` → *Cubean curve button* (`CONFIG_CUBEAN_CURVE_BUTTON_*`). The
 setting is not persisted: a reboot returns to automatic selection. Holding BOOT
 while resetting still enters the ROM download mode, as on any ESP32-S3 board.
 
@@ -169,7 +169,7 @@ ESP-IDF **v6.1.1** (latest stable) is used within a Docker container to build th
 The container is based on Espressif's official `espressif/idf:v6.1.1` image (Ubuntu 24.04, toolchains and Python environment preinstalled). A multi-stage build keeps the core toolchain in a separate stage, so re-building the leaf build container (extra tooling, user mapping) never re-downloads or re-builds the ESP-IDF toolchain.
 
 Layout:
-- `Dockerfile`: stage `idf` (Espressif image, core dependencies) → stage `dev` (non-root user matching the host UID/GID, `clang-format`/`clang-tidy`, ccache) and a separate stage `flash` (esptool + serial monitor, used only for `make flash`/`make monitor`).
+- `Dockerfile`: stage `idf` (Espressif image, core dependencies) → stage `dev` (non-root user matching the host UID/GID, `clang-format`/`clang-tidy`, ccache) and a separate stage `flash` (esptool + serial monitor, used only for `make flash-roastersim`/`make monitor-roastersim`).
 - `compose.yaml`: `idf` service for build/configure, `flash` service (profile `flash`) that maps the USB-serial/JTAG device and runs the small `flash` stage.
 - `Makefile`: thin wrappers around `idf.py` inside the container.
 
@@ -178,10 +178,10 @@ Quick start:
 ```sh
 make image                 # build the container (first run pulls ~4 GB)
 make set-target            # idf.py set-target esp32s3
-make build                 # idf.py build
-make flash-monitor         # flash + serial monitor on /dev/ttyACM0 (PORT=... to override)
-make qemu                  # run the firmware in the emulated ESP32-S3 (see below)
-make menuconfig            # interactive configuration
+make build-roastersim          # idf.py build (simulated-roaster firmware)
+make flash-monitor-roastersim  # flash + serial monitor on /dev/ttyACM0 (PORT=... to override)
+make run-qemu                  # run the firmware in the emulated ESP32-S3 (see below)
+make menuconfig-roastersim     # interactive configuration
 make shell                 # arbitrary work inside the environment
 ```
 
@@ -190,7 +190,7 @@ make shell                 # arbitrary work inside the environment
 ### Flashing over USB
 
 The firmware is flashed through the ESP32-S3's USB-serial/JTAG port. Flashing
-does not need the ESP-IDF toolchain: `make build` already writes
+does not need the ESP-IDF toolchain: `make build-roastersim` already writes
 `build/flash_args` (offsets plus flash mode/frequency/size) and the port is a
 plain serial port to `esptool`. The `flash` compose service therefore runs a
 separate `flash` Dockerfile stage (`python:3.14-slim` + `esptool` +
@@ -205,7 +205,7 @@ flasher image is built automatically in the device engine on first use (the
 Two host-side conditions must hold:
 
 1. **The engine must see the device.** Docker Desktop (and any other engine that
-   runs in a VM) has no access to the host's `/dev/ttyACM0`; `make flash` then
+   runs in a VM) has no access to the host's `/dev/ttyACM0`; `make flash-roastersim` then
    fails with `error gathering device information while adding custom device
    "/dev/ttyACM0": no such file or directory`. The device targets therefore use
    the native engine by default (`DEVICE_CONTEXT=default`), independent of the
@@ -213,7 +213,7 @@ Two host-side conditions must hold:
    context if your daemon listens elsewhere:
 
    ```sh
-   make flash DEVICE_CONTEXT=default   # the default; override when needed
+   make flash-roastersim DEVICE_CONTEXT=default   # the default; override when needed
    ```
 
 2. **The container user must own the port's group.** The device node keeps the
@@ -222,24 +222,24 @@ Two host-side conditions must hold:
    `group_add` (`DEVICE_GID`). Override it only for unusual setups:
 
    ```sh
-   make flash DEVICE_GID=20
+   make flash-roastersim DEVICE_GID=20
    ```
 
 `PORT`, `DEVICE_GID`, `DEVICE_CONTEXT` and `HOST_UID`/`HOST_GID` are forwarded to
-compose, so `make flash PORT=/dev/ttyUSB0` maps and uses the right node, and files
+compose, so `make flash-roastersim PORT=/dev/ttyUSB0` maps and uses the right node, and files
 the containers write stay owned by you. `make check-port` validates all of the
 above before anything starts.
 
-`make flash` builds first (same as `idf.py flash`), then runs
+`make flash-roastersim` builds first (same as `idf.py flash`), then runs
 `esptool --before=default-reset --after=hard-reset write-flash @flash_args` in
-`build/`. `make monitor` runs `esp_idf_monitor` on the same ELF; logs and panic
+`build/`. `make monitor-roastersim` runs `esp_idf_monitor` on the same ELF; logs and panic
 messages are decoded by the firmware, but stack-address symbolication needs the
 `xtensa-esp32s3-elf` toolchain, which the small flasher image does not ship.
 
 
 ## Production build (real UART, no demo)
 
-The default `make build` / `sdkconfig.defaults` is the **demo** configuration:
+The default `make build-roastersim` / `sdkconfig.defaults` is the **demo** configuration:
 `CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` serves a synthetic bean-temperature profile
 over BLE/USB and never touches the roaster UART. For a real deployment use the
 production target, which builds a separate tree (`build-production/`,
@@ -257,9 +257,9 @@ and:
   USB-Serial/JTAG port are both carrying data links.
 
 ```sh
-make production            # configure + build build-production/
-make prod-flash            # build + flash the production image (PORT=... to override)
-make prod-menuconfig       # adjust the production config interactively
+make build-production            # configure + build build-production/
+make flash-production            # build + flash the production image (PORT=... to override)
+make menuconfig-production       # adjust the production config interactively
 ```
 
 The QEMU "simulator" flow (`make sim-qemu`, `utilities/cubean_simulator.py`) is a
@@ -287,21 +287,21 @@ lines regardless of the UART bring-up.
 This is the **default configuration** (`sdkconfig.defaults` enables
 `CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED`, `CONFIG_CUBEAN_BLE_ENABLE` and
 `CONFIG_CUBEAN_BLE_DUMMY_SOURCE`, with the serial console enabled). Toggle it in
-`make menuconfig`:
+`make menuconfig-roastersim`:
 
 - *Cubean BLE stream (HiBean)* → **Feed dummy roaster data over BLE (no UART,
   BLE bring-up)**.
 - Component config → *ESP System Settings* → console channels. The defaults use
   UART0 as the console. The USB-Serial/JTAG port is used by the direct TC4 link,
-  so it is not a console mirror; `make monitor` on `/dev/ttyACM0` shows TC4 data,
+  so it is not a console mirror; `make monitor-roastersim` on `/dev/ttyACM0` shows TC4 data,
   not logs (logs are on the UART0 pins).
 
 `sdkconfig.ble-demo.defaults` mirrors these defaults for a fresh configuration.
 Build, flash and monitor as usual:
 
 ```sh
-make build
-make flash-monitor
+make build-roastersim
+make flash-monitor-roastersim
 ```
 
 Expected output on the serial console, then the device should appear in a BLE
@@ -341,22 +341,22 @@ Build steps from the ESP-IDF guide and their containerised equivalents:
 | ESP-IDF guide step | Container Command (with `make`) |
 | --- | --- |
 | `idf.py set-target esp32s3` | `make set-target` |
-| `idf.py menuconfig` | `make menuconfig` |
-| `idf.py build` | `make build` |
-| `idf.py -p PORT flash monitor` | `make flash-monitor` |
+| `idf.py menuconfig` | `make menuconfig-roastersim` |
+| `idf.py build` | `make build-roastersim` |
+| `idf.py -p PORT flash monitor` | `make flash-monitor-roastersim` |
 | `idf.py size` | `make size` |
 
-`make build` calls `idf.py build`, which drives CMake + Ninja in `build/`. To drive CMake directly, `make configure` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3`) and `make compile` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
+`make build-roastersim` calls `idf.py build`, which drives CMake + Ninja in `build/`. To drive CMake directly, `make configure-roastersim` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3`) and `make compile-roastersim` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
 
 
 ## Running in QEMU
 
-Espressif's QEMU fork and `idf.py qemu` are already part of the build image, so no host tooling or device is needed (`make flash` remains hardware-only). `idf.py qemu` builds the firmware, merges the flash image into `build-qemu/qemu_flash.bin`, generates `build-qemu/qemu_efuse.bin`, and boots the emulated ESP32-S3:
+Espressif's QEMU fork and `idf.py qemu` are already part of the build image, so no host tooling or device is needed (`make flash-roastersim` remains hardware-only). `idf.py qemu` builds the firmware, merges the flash image into `build-qemu/qemu_flash.bin`, generates `build-qemu/qemu_efuse.bin`, and boots the emulated ESP32-S3:
 
 ```sh
-make qemu            # build + run, with the IDF monitor attached (exit: Ctrl-])
-make qemu-console    # build + run with QEMU's own stdio console (exit: Ctrl-A, q, Enter)
-make qemu-menuconfig # menuconfig for the QEMU build
+make run-qemu            # build + run, with the IDF monitor attached (exit: Ctrl-])
+make console-qemu    # build + run with QEMU's own stdio console (exit: Ctrl-A, q, Enter)
+make menuconfig-qemu # menuconfig for the QEMU build
 ```
 
 Expected output (the app then returns to the idle task; the `cubean_uart`
@@ -382,7 +382,7 @@ I (156) cubean_uart: full-control mode: roaster RX/TX on UART1
 I (164) cubean_uart: Cubean UART interface started in full-control mode (roaster RX/TX on UART1)
 ```
 
-QEMU uses a **separate build tree and configuration** (`build-qemu/`, `sdkconfig.qemu`), generated from `sdkconfig.defaults` + `sdkconfig.qemu.defaults`. The latter sets `CONFIG_ESP_CONSOLE_SECONDARY_NONE=y`: QEMU does not emulate the USB-Serial-JTAG peripheral, and with the secondary USB console enabled (the hardware default) startup blocks in `usb_serial_jtag_conn_status_init()` waiting for a BBPLL calibration that never completes. The hardware build keeps the USB console because it is what mirrors UART0 logs to `/dev/ttyACM0` for `make monitor`.
+QEMU uses a **separate build tree and configuration** (`build-qemu/`, `sdkconfig.qemu`), generated from `sdkconfig.defaults` + `sdkconfig.qemu.defaults`. The latter sets `CONFIG_ESP_CONSOLE_SECONDARY_NONE=y`: QEMU does not emulate the USB-Serial-JTAG peripheral, and with the secondary USB console enabled (the hardware default) startup blocks in `usb_serial_jtag_conn_status_init()` waiting for a BBPLL calibration that never completes. The hardware build keeps the USB console because it is what mirrors UART0 logs to `/dev/ttyACM0` for `make monitor-roastersim`.
 
 To debug with GDB, use a named container so both terminals share the QEMU network namespace:
 
@@ -403,7 +403,7 @@ QEMU limitations relevant to this project: the CPU, UART peripherals (UART0/1/2)
 
 ```sh
 make sim-qemu                              # QEMU + simulator in one container, UART1 on a unix socket
-make sim-qemu-run                          # same, reusing the existing build-qemu/ (no configure step)
+make run-sim-qemu-reuse                          # same, reusing the existing build-qemu/ (no configure step)
 python3 utilities/cubean_simulator.py --help
 python3 utilities/cubean_simulator.py --stdout --ticks 3      # inspect raw 11-byte frames
 python3 utilities/cubean_simulator.py --stdout --temp-unit raw   # increment the raw ADC code instead of C
@@ -412,7 +412,7 @@ python3 utilities/cubean_simulator.py --stdout --csv run.csv     # also record s
 
 `make sim-qemu` runs both processes inside the `idf` container. QEMU adds an extra serial chardev (`-serial unix:.../roaster.sock`) which maps to `serial1` -> UART1, while its `mon:stdio` console stays on UART0. The simulator connects to that socket as a client and logs to `build-qemu/cubean_sim.log`. Transports: `--unix PATH`, `--tcp HOST:PORT`, `--device /dev/ttyUSB0`, `--pty`, or `--stdout` (default, write-only).
 
-`make sim-qemu-run` is the same run without the `qemu-configure` prerequisite: it reuses the existing `build-qemu/` tree (so run `make sim-qemu` or `make qemu` once first) and only re-runs `idf.py`'s build step, which does no work unless sources changed.
+`make run-sim-qemu-reuse` is the same run without the `configure-qemu` prerequisite: it reuses the existing `build-qemu/` tree (so run `make sim-qemu` or `make run-qemu` once first) and only re-runs `idf.py`'s build step, which does no work unless sources changed.
 
 Both targets stop with **Ctrl-C**: QEMU runs in the background with its stdin redirected from `/dev/null`, so it does not take the terminal into raw mode and swallow Ctrl-C, and a shell trap tears down QEMU and the simulator on `SIGINT`/`SIGTERM`. The simulator's `--ticks 300` only ends the *frame stream* after ~60 s (200 ms/frame); the firmware and QEMU keep running, and the log simply goes quiet until you press Ctrl-C.
 
@@ -427,6 +427,71 @@ I (174) cubean_uart: RX bean_temp=7.9 C temperature_raw=3796 frame=FE EF 0E D4 0
 `--csv PATH` records the values the controller receives (one row per **roaster -> controller** status frame) to a CSV with columns `elapsed_s, wall_time, tick, temp_c, temp_raw, heat, fan, mode, state`. It is independent of `--log`/`--quiet` and flushes every row, so the file is readable while the simulator runs. `make sim-qemu` writes it to `build-qemu/cubean_sim.csv`.
 
 Frame layout (authoritative: `SkywalkerRoasterLab/Cubean/src/main.cpp`): `FE EF`, temperature MSB/LSB at `[2]/[3]` (status) or filter/`0x00` (control), heat at `[4]`, fan at `[5]`, mode at `[6]`, family/state at `[7]`, `AA 55` at `[8..9]`, `sum([0..9]) & 0xFF` at `[10]`. The default sweep is in degrees C (8, 10, 12, ...) encoded to the raw code the firmware decodes; `--temp-unit raw` increments the raw 12-bit code itself.
+
+### On-device mock roaster and panel source
+
+`Transport::Mock` (`MockUartInterface`) can synthesise **both** directions of the
+Cubean link on the ESP32, with no UART and no hardware:
+
+- **roaster -> controller** status frames with a smooth temperature profile, and
+- **controller -> roaster** panel frames carrying the matching LOW/HIGH family
+  nibble plus heat/fan/mode/state.
+
+The raw code is encoded with the inverse of the firmware's LOW/HIGH curves and
+decoded by the normal `MetricHandler` panel path, so the reading tracks the
+simulated temperature continuously across the ~80 °C ADC hand-off. The mock is
+selected with `CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` (the default demo build) and is
+configurable in `make menuconfig-roastersim` → *Cubean BLE stream*:
+
+| Profile | Temperature schedule |
+|---|---|
+| **Full roast (default)** | 16 → 180 → 70 → 110 → 160 → 194 → 130 °C over 140 s |
+| Normal preheat | 16 → 180 °C |
+| Hot start | 90 → 180 °C |
+| Drop | 190 → 60 °C |
+| Hot charge | 180 → 70 → 150 °C |
+| Legacy ramp | 80 ↔ 260 °C ping-pong |
+
+The default full roast also interpolates the panel setpoints:
+
+| t (s) | Temp °C | Heat | Fan |
+|---:|---:|---:|---:|
+| 0 | 16 | 100 | 20 |
+| 30 | 180 | 100 | 20 |
+| 40 | 70 | 60 | 50 |
+| 60 | 110 | 60 | 50 |
+| 90 | 160 | 40 | 80 |
+| 120 | 194 | 40 | 100 |
+| 140 | 130 | 0 | 100 |
+
+It follows this timeline directly (no rate limiting) and holds the final
+keyframe afterwards. `CUBEAN_BLE_DUMMY_RATE_DECI_C_PER_S` only applies to the
+non-keyframed scenarios. `CUBEAN_BLE_DUMMY_EMIT_PANEL` (default on) publishes
+the synthetic panel frames; leave it on so the family nibble selects the
+correct curve. The profiles and the real decode path are covered by a host
+test:
+
+```sh
+make test-mock-roaster
+```
+
+To run it and connect HiBean:
+
+```sh
+make build-roastersim
+make flash-monitor-roastersim
+```
+
+Then pair HiBean with the device (`CUBEAN_ESP32` by default) in TC4 mode. The
+TC4 status line is `0,-1.0,<BT>,<heat>,<fan>`; in the default monitor-only mock
+configuration the heat/fan fields come from the synthetic factory panel and
+follow the full-roast schedule above (for example heat 100 / fan 20 through the
+first ramp, heat 60 / fan 50 during the mid-roast dip, and heat 0 / fan 100 at
+the final cool-down), so HiBean displays them together with the temperature.
+HiBean commands such as `OT1;` and
+`OT2;` are accepted and logged. To make those host-driven setpoints the ones
+echoed on the status line instead, select *Cubean UART interface* → **Full
+control** (the mock still supplies the temperature and family nibble).
 
 ### Direct USB-serial (Artisan over the native USB port)
 
