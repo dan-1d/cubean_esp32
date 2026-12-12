@@ -1,35 +1,39 @@
 # __CuLink__ Cubean Coffee Roaster with ESP32
 
-Goal: Use an ESP32-series microcontroller (ESP32S3) to control the Cubean (ITOP CBR-3) coffee roaster, and connect via Bluetooth LE to other applications and devices.
+Goal: Use an ESP32-series microcontroller (ESP32S3) to read data from the Cubean (ITOP CBR-3) coffee roaster and connect via Bluetooth LE or USB to other applications and devices that log that data
 
 CuLink can be used in two ways:
-- **Full control** of Cubean (send commands and receive data)
 - **Monitor-only** mode: receive data from roaster, and listen to control panel commands
-
+- **Full control** of Cubean (send commands and receive data)
+  - Currently not tested or supported
+  - Future work will add full UI and control, in addition to existing HiBean and Artisan support.
 
 ## Concepts
 
 The Cubean sensors and actuators are controlled by a PCB (`HW Control`). 
 HW Control is connected to a `System Controller` with a UART connection.
-The protocol between the HW Control and System Controller is described in: `https://skywiki.coffee/books/modifications/page/cubean`
+The factory System Controller is within the buttons and LED display panel.
 
-This ESP32 system operates as the System Controller (in Full control mode) or listens to the factory control panel System Controller (in Monitor-only mode).
+The `CuLink` ESP32s3 operates as the System Controller (in Full control mode) or listens to the factory control panel System Controller (in Monitor-only mode).
 
 A Roast Controller is a user-facing device that displays sensor data during the roast (temperature), and produces control commands to the System Controller.
-A required Roast Controller is the Artisan Scope: `https://github.com/artisan-roaster-scope/artisan`
+A possible Roast Controller is the Artisan Scope: `https://github.com/artisan-roaster-scope/artisan`
 
 The System Controller connects to the Roast Controller through several means:
-- Bluetooth data stream: to connect to external systems
+- Bluetooth LE
+- USB serial
 - Internal software interface: when the ESP32 acts as the roast controller directly, a separate software module is executing as Roast Controller
 
-The Bluetooth LE data stream must encapsulate the underlying wire protocol between the Roast Controller and System Controller.
+The Bluetooth LE data stream encapsulates the underlying wire protocol between the Roast Controller and System Controller.
 
 ## Protocols between Roast Controller and System Controller
 The Cubean ESP32 System Controller supports the following protocols
-- TC4-style via Bluetooth LE (HiBean)
-- TC4-style via USB serial direct to host computer (Artisan Scope)
+- TC4 via Bluetooth LE (HiBean)
+  - and to Artisan Scope using a COM-port pair software driver
+- TC4 via USB serial direct to host computer (Artisan Scope)
 
 ## PID temperature control
+**UNTESTED**
 CuLink can hold a bean-temperature setpoint itself, so Artisan/HiBean PID
 commands work without an extra controller. The `cubean_pid` component runs a
 `PID_v1`-compatible loop (manual/automatic modes, retuning, anti-windup) on the
@@ -40,60 +44,78 @@ only runs in full-control mode. Defaults are compile-time values in
 `docs/pid_control.md`.
 
 ## Electrical Connections
-The ESP32-S3 has two independent links:
+The UART wiring depends on the operating mode. In both modes the host link is
+independent of the roaster link:
 
-- **Roaster link — real UART0.** Uses the ESP32-S3 default UART0 pins
-  **GPIO43 (TX)** and **GPIO44 (RX)**. (Earlier builds reused the native-USB
-  D+/D- pins GPIO19/20 as a plain UART; that is no longer the case.)
 - **Host link — native USB-Serial/JTAG.** The USB-Serial/JTAG peripheral on
   GPIO19/20 appears on the host computer as a USB serial port (`/dev/ttyACM0`
-  or a COM port). Artisan Scope opens it **directly** in TC4 mode, sending and
-  receiving the TC4 ASCII lines over USB — no UART and no Python bridge. See
+  or a COM port). Artisan Scope opens it **directly** in TC4 mode. See
   `docs/usb_serial_artisan.md`.
+  Just plug the usb from CuLink into computer
 
-> **Console note.** UART0 is now the roaster link and the USB-Serial/JTAG port
-> is the TC4 host link, so neither can also carry the ESP-IDF log console on a
-> build that uses both. The direct-USB build disables the console; see
+| Operating mode | Roaster / panel UARTs | Host link |
+| --- | --- | --- |
+| **Full control** | One full-duplex UART: UART0 **TX = GPIO43**, **RX = GPIO44** | USB-Serial/JTAG GPIO19/20 |
+| **Monitor only** | Two RX-only UARTs: UART0 **RX = GPIO43** (roaster), UART1 **RX = GPIO44** (panel) | USB-Serial/JTAG GPIO19/20 |
+
+> **Console note.** UART0 carries roaster data and the USB-Serial/JTAG port
+> carries the TC4 host link, so neither can also carry the ESP-IDF log console on
+> a build that uses both. The direct-USB build disables the console; see
 > `docs/usb_serial_artisan.md` and `sdkconfig.usb-serial.defaults`.
 
 
 **Voltage Warning**
-UART input signals into the ESP32 MUST use a voltage divider to bring the roaster's +5 digital signal to 3.3V max.
+Every signal entering a CuLink `Rx` pin is driven by a +5V digital output and MUST use a voltage divider to bring it to 3.3V max.
 
-A 1K and 2K resistor divider on the roaster's `Tx` pins (connected to CuLink's `Rx` pins) should be used.
+A 1K and 1.8K resistor divider on each roaster or panel `Tx` pin (connected to a CuLink `Rx` pin) should be used.
 
 ```text
-Roaster_Tx: (+5V digital signal)
+Roaster_or_Panel_Tx: (+5V digital signal)
   |
  (1k)
   |
-  -------- CuLink Rx input pin (~3.3V)
+  -------- CuLink ESP32S3 Rx input pin (~3.3V)
   |
- (2k)
+ (1.8k)
   |
  GND
 ```
 
-### Full Control Mode
-- Connect roaster's `HW Control Tx UART pin` to CuLink UART0 **RX (GPIO44)** (through the 1K/2K divider)
+### Full Control Mode — single Rx/Tx UART
+CuLink acts as the System Controller and uses **one full-duplex UART (UART0)**:
+
+- Connect roaster's `HW Control Tx UART pin` to CuLink UART0 **RX (GPIO44)** (through the 1K/1.8K divider)
 - Connect roaster's `HW Control Rx UART pin` to CuLink UART0 **TX (GPIO43)**
 
-### Monitor Mode
-- Connect roaster's `HW Control Tx UART pin` to CuLink **UART0 RX (GPIO43)** (through the divider)
-- Connect factory control panel System Controller's `Tx UART pin` to CuLink **UART1 RX (GPIO44)** (through the divider)
-- Maintain the factory connection between the factory control panel and HW Control Unit
+CuLink drives the roaster TX line itself, so `can_transmit()` is true and
+`send()` transmits control frames. The factory control panel must not also act
+as System Controller on this link; CuLink takes its place. (Full control is
+currently **not tested or supported**.)
 
-In monitor mode both lines are inputs, so the `cubean_uart_interface` component
-opens **two RX-only UARTs**: the roaster status stream on `UART0` (GPIO43) and the
-factory panel's command stream on `UART1` (GPIO44). Both TX pins are left
-unassigned. Transmitting is disabled (`can_transmit() == false`, `send()` returns
-`false`). Select the mode in `make menuconfig-roastersim` → *Cubean UART interface* →
-*Operating mode* (or via `CONFIG_CUBEAN_UART_MODE_MONITOR`); the panel endpoint is
-configured with `CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 44) and
-`CONFIG_CUBEAN_UART_PANEL_PORT` (default 1, must differ from the roaster UART
-port).
+### Monitor Mode — two Rx-only UARTs
+The factory control panel stays in control and CuLink only listens on **two
+independent receive lines**:
 
-### Panel state and temperature-curve selection (future consideration)
+- Connect roaster's `HW Control Tx UART pin` to CuLink **UART0 RX (GPIO43)** (through the 1K/1.8K divider) — roaster status stream
+- Connect factory control panel System Controller's `Tx UART pin` to CuLink **UART1 RX (GPIO44)** (through the 1K/1.8K divider) — panel command stream
+- Maintain the factory connection between the factory control panel and the HW Control Unit
+
+Both lines are inputs, so no CuLink TX pins are assigned. The
+`cubean_uart_interface` component opens the roaster status stream on `UART0`
+(GPIO43) and the factory panel's command stream on `UART1` (GPIO44).
+Transmitting is disabled (`can_transmit() == false`, `send()` returns `false`).
+
+Select the mode in `make menuconfig-roastersim` (or `make menuconfig-production`
+for the real-roaster build) → *Cubean UART interface* →
+*Operating mode* (or via `CONFIG_CUBEAN_UART_MODE_MONITOR` /
+`CONFIG_CUBEAN_UART_MODE_FULL_CONTROL`). In monitor mode the roaster RX pin is
+`CONFIG_CUBEAN_UART_TX_GPIO` (default 43), the panel endpoint is configured with
+`CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 44) and `CONFIG_CUBEAN_UART_PANEL_PORT`
+(default 1, must differ from the roaster UART port). In full-control mode the
+pins are `CONFIG_CUBEAN_UART_TX_GPIO` (default 43) and `CONFIG_CUBEAN_UART_RX_GPIO`
+(default 44).
+
+### Panel state and temperature-curve selection
 
 The factory panel's 11-byte control frames carry more than heat and fan. Byte
 `[7]` — the same `family | state` byte CuLink writes when it is the System
@@ -105,7 +127,7 @@ Controller — is decoded by `ControllerToRoasterFrame::deserialize()` as:
 | low | roaster state | `0x0` idle, `0x5` active, `0x6` active-cooling-auto, `0x8` bean-cooling-low-temp, `0xE` bean-cooling-high-temp |
 
 `[2]` is the air-filter level (1–5), `[4]` heat (0–100), `[5]` fan (0–100) and
-`[6]` the drum/mode byte (`0x02` running, `0x00` stopped).
+`[6]` the drum/mode byte (`0x02` while the fan runs, otherwise the drum value).
 
 In monitor mode CuLink currently mirrors the panel's `[4]`/`[5]` heat and fan
 into the TC4/HiBean status line (`0,-1.0,BT,heat,fan`) so a connected host sees
@@ -148,7 +170,8 @@ as a manual override:
 The button is polled by `cubean_curve_button` (20 ms poll, 60 ms debounce) and
 sets the curve through `Tc4Bridge::set_temperature_curve()`. Each press is logged
 (`button pressed: temperature curve -> HIGH (upper range)`). Configure it in
-`make menuconfig-roastersim` → *Cubean curve button* (`CONFIG_CUBEAN_CURVE_BUTTON_*`). The
+`make menuconfig-roastersim` (or `make menuconfig-production`) → *Cubean curve
+button* (`CONFIG_CUBEAN_CURVE_BUTTON_*`). The
 setting is not persisted: a reboot returns to automatic selection. Holding BOOT
 while resetting still enters the ROM download mode, as on any ESP32-S3 board.
 
@@ -169,7 +192,8 @@ while resetting still enters the ROM download mode, as on any ESP32-S3 board.
 
 All boards use the same ESP32-S3 target and the native USB-Serial/JTAG host
 link (GPIO19/20). The board preset only supplies pin defaults; every pin can be
-overridden in `make menuconfig-roastersim` → *Cubean board* / *Cubean status
+overridden in `make menuconfig-roastersim` (or `make menuconfig-production`) →
+*Cubean board* / *Cubean status
 LED* / *Cubean curve button* / *Cubean UART interface*.
 
 ```bash
@@ -178,12 +202,14 @@ make build-production BOARD=s3-devkitc1       # real-roaster production firmware
 make menuconfig-roastersim BOARD=s3-devkitc1
 ```
 
-Each board gets its own build tree (`build/` for `s3-zero`, `build-s3-devkitc1/`
-otherwise) and sdkconfig (`sdkconfig` / `sdkconfig.s3-devkitc1`), so switching
-boards never reuses another board's pin configuration.
+Each board gets its own build tree and sdkconfig (`build/` + `sdkconfig` for
+`s3-zero`; `build-<board>/` + `sdkconfig.<board>` otherwise, e.g.
+`build-s3-devkitc1-v10/` + `sdkconfig.s3-devkitc1-v10`), so switching boards never
+reuses another board's pin configuration. The production flavor uses the matching
+`build-production[-<board>]/` tree.
 
 > **DevKitC-1 wiring note.** The on-board USB-to-UART bridge is wired to
-> GPIO43/44. It can share the roaster RX line (the 1K/2K divider still works),
+> GPIO43/44. It can share the roaster RX line (the 1K/1.8K divider still works),
 > but its idle-high TX output fights a panel tap driven onto GPIO44. If you keep
 > the bridge connected, move the roaster/panel RX pins in *Cubean UART
 > interface* (e.g. `CONFIG_CUBEAN_UART_TX_GPIO` / `PANEL_RX_GPIO`) to free pins
@@ -204,30 +230,31 @@ ESP-IDF **v6.1.1** (latest stable) is used within a Docker container to build th
 The container is based on Espressif's official `espressif/idf:v6.1.1` image (Ubuntu 24.04, toolchains and Python environment preinstalled). A multi-stage build keeps the core toolchain in a separate stage, so re-building the leaf build container (extra tooling, user mapping) never re-downloads or re-builds the ESP-IDF toolchain.
 
 Layout:
-- `Dockerfile`: stage `flash` (esptool + serial monitor, used only for `make flash-roastersim`/`make monitor-roastersim`) and stage `dev` (Espressif's image plus host-side tooling such as `clang-format`/`clang-tidy`/`clang-tools`, a non-root user matching the host UID/GID, and ccache). `dev` is the last stage, so a plain `docker build .` produces the build image; `make image` builds it through compose.
+- `Dockerfile`: stage `flash` (esptool + serial monitor, used by `make flash-*` for both the roastersim and production images and by `make monitor-roastersim`) and stage `dev` (Espressif's image plus host-side tooling such as `clang-format`/`clang-tidy`/`clang-tools`, a non-root user matching the host UID/GID, and ccache). `dev` is the last stage, so a plain `docker build .` produces the build image; `make image` builds it through compose.
 - `.env`: single source of truth for `IDF_VERSION`, `ESPTOOL_VERSION` and `ESP_IDF_MONITOR_VERSION` (read by `docker compose` and included by the Makefile; the Dockerfile ARG defaults mirror it for standalone builds — bump both together).
 - `compose.yaml`: `idf` service for build/configure, `flash` service (profile `flash`) that maps the USB-serial/JTAG device and runs the small `flash` stage.
 - `Makefile`: thin wrappers around `idf.py` inside the container.
 
-Quick start:
+Quick start (production build):
 
 ```sh
-make image                 # build the build image via compose (first run pulls ~4 GB; ~9 GB on disk)
-make set-target            # idf.py set-target esp32s3
-make build-roastersim          # idf.py build (simulated-roaster firmware)
-make flash-monitor-roastersim  # flash + serial monitor on /dev/ttyACM0 (PORT=... to override)
-make run-qemu                  # run the firmware in the emulated ESP32-S3 (see below)
-make menuconfig-roastersim     # interactive configuration
-make shell                 # arbitrary work inside the environment
+make image             # build the build image via compose (first run pulls ~4 GB; ~9 GB on disk)
+make build-production  # configure + build the production firmware into build-production/
+make flash-production  # build + flash the production image over USB-serial/JTAG (PORT=... to override)
 ```
+
+These targets build the real-roaster firmware (monitor-only UART, BLE + USB host links, see
+*Production build* below); they do not touch the roast-simulator or QEMU paths.
 
 `make help` lists all targets. The ccache directory lives in a named Docker volume (`CCACHE_MAXSIZE=5G`), so rebuilds are fast even across containers; the image sets `CCACHE_COMPILERCHECK=content` because Docker reports unstable toolchain mtimes, which would otherwise force a 100% cache miss on every build. `HOST_UID`/`HOST_GID` (default: your `id -u`/`id -g`) are exported to compose so the container user always matches the host, also when the image is built through compose rather than `make image`.
 
 ### Flashing over USB
 
 The firmware is flashed through the ESP32-S3's USB-serial/JTAG port. Flashing
-does not need the ESP-IDF toolchain: `make build-roastersim` already writes
-`build/flash_args` (offsets plus flash mode/frequency/size) and the port is a
+does not need the ESP-IDF toolchain: the build (for example `make build-roastersim`,
+or `make build-production` for the production image) already writes `flash_args`
+(offsets plus flash mode/frequency/size) under that flavor's build tree
+(`build/flash_args`, `build-production/flash_args`, ...) and the port is a
 plain serial port to `esptool`. The `flash` compose service therefore runs a
 separate `flash` Dockerfile stage (`python:3.14-slim` + `esptool` +
 `esp-idf-monitor`, ~200 MB) instead of the ~9 GB build image, so the Docker
@@ -278,21 +305,18 @@ messages are decoded by the firmware, but stack-address symbolication needs the
 
 ## Production build (real UART, no simulator)
 
-The default `make build-roastersim` build (shared `sdkconfig.defaults` plus the
-`sdkconfig.roastsim.defaults` overlay) is the **simulated-roaster** configuration:
-`CONFIG_CUBEAN_ROASTSIM_ENABLE=y` serves a synthetic bean-temperature profile
-over BLE/USB and never touches the roaster UART. For a real deployment use the
-production target, which builds a separate tree (`build-production/`,
-`sdkconfig.production`) from `sdkconfig.defaults` + `sdkconfig.production.defaults`
-and:
+The production target builds a dedicated tree (`build-production/`,
+`sdkconfig.production`) from `sdkconfig.defaults` + the board preset
+`sdkconfig.board-<board>.defaults` + `sdkconfig.production.defaults`. Unlike the
+simulated-roaster build, it targets a real roaster and:
 
 - leaves the roast simulator off (`CONFIG_CUBEAN_ROASTSIM_ENABLE` unset, its
   Kconfig default) so the TC4 bridge reads the **real roaster UART0** (GPIO43/44);
 - keeps **monitor-only** mode (`CONFIG_CUBEAN_UART_MODE_MONITOR=y`) — the factory
   panel still owns the roaster; the ESP32 taps UART0 (roaster status) and UART1
   (panel commands) and forwards decoded status to the hosts;
-- keeps both host transports on: BLE NUS (HiBean) and direct USB-Serial/JTAG
-  (Artisan);
+- keeps both host transports on: the BLE Nordic UART Service (NUS) for HiBean and
+  direct USB-Serial/JTAG for Artisan;
 - disables the serial console (`CONFIG_ESP_CONSOLE_NONE`), because UART0 and the
   USB-Serial/JTAG port are both carrying data links.
 
@@ -306,25 +330,27 @@ The QEMU "simulator" flow (`make sim-qemu`, `utilities/cubean_simulator.py`) is 
 development-only path and is never part of a hardware flash, so nothing needs to
 be disabled for it.
 
-To produce the same tree by hand:
+To produce the same tree by hand (substitute the board preset, e.g.
+`sdkconfig.board-s3-zero.defaults`, for your `BOARD`):
 
 ```sh
 cmake -B build-production -G Ninja -DIDF_TARGET=esp32s3 \
   -DSDKCONFIG=sdkconfig.production \
-  -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production.defaults"
+  -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board-s3-zero.defaults;sdkconfig.production.defaults"
 idf.py -B build-production build
 ```
 
-## BLE bring-up without the roaster (roast simulator)
+## Running without a roaster (roast simulator)
 
-If a BLE scanner does not see the device, isolate Bluetooth from the roaster
-link. With `CONFIG_CUBEAN_ROASTSIM_ENABLE=y` the firmware starts the
-NUS/TC4-HiBean bridge on a synthetic bean-temperature profile
-(`Transport::Mock`) instead of the Cubean UART, so the roaster UART0
-(GPIO43/44) is never touched. The device advertises and serves synthetic status
-lines regardless of the UART bring-up.
+When no real roaster is present but you still want to use HiBean or Artisan —
+over BLE or the USB-Serial/JTAG link — build the simulated-roaster firmware.
+With `CONFIG_CUBEAN_ROASTSIM_ENABLE=y` the firmware starts the NUS/TC4-HiBean
+bridge on a synthetic bean-temperature profile (`Transport::Mock`) instead of the
+Cubean UART, so the roaster UART0 (GPIO43/44) is never touched. The device
+advertises and serves synthetic status lines, so both hosts connect and read data
+exactly as they would with a real roaster attached.
 
-This is the **default build**: `sdkconfig.defaults` enables
+This configuration is the `build-roastersim` flavor: `sdkconfig.defaults` enables
 `CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED` and `CONFIG_CUBEAN_BLE_ENABLE`
 (with the serial console enabled), and the `sdkconfig.roastsim.defaults` overlay
 sets `CONFIG_CUBEAN_ROASTSIM_ENABLE=y`. Toggle it in
@@ -337,9 +363,9 @@ sets `CONFIG_CUBEAN_ROASTSIM_ENABLE=y`. Toggle it in
   so it is not a console mirror; `make monitor-roastersim` on `/dev/ttyACM0` shows TC4 data,
   not logs (logs are on the UART0 pins).
 
-`make build-roastersim` passes both files explicitly
-(`SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.roastsim.defaults"`) so a
-fresh configuration gets the same result. Build, flash and monitor as usual:
+`make build-roastersim` composes the overlays explicitly
+(`SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board-<board>.defaults;sdkconfig.roastsim.defaults"`)
+so a fresh configuration gets the same result. Build, flash and monitor as usual:
 
 ```sh
 make build-roastersim
@@ -396,7 +422,7 @@ Build steps from the ESP-IDF guide and their containerised equivalents:
 | `idf.py -p PORT flash monitor` | `make flash-monitor-roastersim` |
 | `idf.py size` | `make size` |
 
-`make build-roastersim` calls `idf.py build`, which drives CMake + Ninja in `build/` (`build-s3-devkitc1/` for `BOARD=s3-devkitc1`). To drive CMake directly, `make configure-roastersim` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3 -DSDKCONFIG=sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board-s3-zero.defaults;sdkconfig.roastsim.defaults"`) and `make compile-roastersim` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
+`make build-roastersim` calls `idf.py build`, which drives CMake + Ninja in `build/` (`build-<board>/` for another `BOARD`, e.g. `build-s3-devkitc1-v10/`; production uses `build-production[-<board>]/`). To drive CMake directly, `make configure-roastersim` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3 -DSDKCONFIG=sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board-s3-zero.defaults;sdkconfig.roastsim.defaults"`) and `make compile-roastersim` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
 
 
 ## Running in QEMU
@@ -405,7 +431,7 @@ Espressif's QEMU fork and `idf.py qemu` are already part of the build image, so 
 
 ```sh
 make run-qemu            # build + run, with the IDF monitor attached (exit: Ctrl-])
-make console-qemu    # build + run with QEMU's own stdio console (exit: Ctrl-A, q, Enter)
+make console-qemu    # build + run with QEMU's own stdio console (exit: Ctrl-A x)
 make menuconfig-qemu # menuconfig for the QEMU build
 ```
 
@@ -432,7 +458,7 @@ I (156) cubean_uart: full-control mode: roaster RX/TX on UART1
 I (164) cubean_uart: Cubean UART interface started in full-control mode (roaster RX/TX on UART1)
 ```
 
-QEMU uses a **separate build tree and configuration** (`build-qemu/`, `sdkconfig.qemu`), generated from `sdkconfig.defaults` + `sdkconfig.qemu.defaults`. The latter sets `CONFIG_ESP_CONSOLE_SECONDARY_NONE=y`: QEMU does not emulate the USB-Serial-JTAG peripheral, and with the secondary USB console enabled (the hardware default) startup blocks in `usb_serial_jtag_conn_status_init()` waiting for a BBPLL calibration that never completes. The hardware build keeps the USB console because it is what mirrors UART0 logs to `/dev/ttyACM0` for `make monitor-roastersim`.
+QEMU uses a **separate build tree and configuration** (`build-qemu/`, `sdkconfig.qemu`), generated from `sdkconfig.defaults` + `sdkconfig.qemu.defaults`. Both keep `CONFIG_ESP_CONSOLE_SECONDARY_NONE=y` (it is already set in `sdkconfig.defaults` because the USB-Serial/JTAG port carries TC4, not logs); QEMU does not emulate the USB-Serial-JTAG peripheral, and any configuration that enables the USB console would block startup in `usb_serial_jtag_conn_status_init()` waiting for a BBPLL calibration that never completes. On hardware the log console is UART0 only (GPIO43/44), and `make monitor-roastersim` on `/dev/ttyACM0` shows the TC4 stream, not logs.
 
 To debug with GDB, use a named container so both terminals share the QEMU network namespace:
 
@@ -564,7 +590,9 @@ the same time as BLE**: `main/cubean_bridge_demo.cpp` builds one roaster link an
 one bridge, and attaches both the BLE and the USB-Serial transports to it, so a
 USB host (Artisan) and a BLE host (HiBean) share the same data and command state.
 The USB-Serial link is strictly polled — sample data is sent only in reply to
-Artisan's `READ`; only the BLE transport also streams unsolicited status lines.
+Artisan's `READ`. The BLE transport can additionally stream unsolicited status
+lines when `CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS` is non-zero (default 0 keeps it
+polled too).
 
 > **Temperature units with multiple hosts.** TC4 `UNITS;<C|F>` commands to set
 > the temperature scale take effect, but the unit is a single bridge-wide
@@ -574,8 +602,9 @@ Artisan's `READ`; only the BLE transport also streams unsolicited status lines.
 > receive erroneous (wrong-scale) temperature data. Configure the same unit on
 > every connected host, or connect only one host at a time.
 
-The default build keeps the roast simulator on, so both hosts see the synthetic
-profile until the roaster is attached (disable `CONFIG_CUBEAN_ROASTSIM_ENABLE`).
+The `build-roastersim` build always serves the synthetic profile (it never opens
+the roaster UART); leave `CONFIG_CUBEAN_ROASTSIM_ENABLE` unset in the production
+build to read the real roaster instead.
 Because the USB-Serial/JTAG port carries TC4, it cannot also be the log console;
 logs stay on UART0 for the simulated-roaster build. See `docs/usb_serial_artisan.md`.
 
