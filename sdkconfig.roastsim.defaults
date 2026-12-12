@@ -1,0 +1,25 @@
+# Simulated-roaster (no hardware) defaults for the Cubean firmware.
+#
+# Combine with the shared project defaults to seed the default build tree:
+#   cmake -B build -G Ninja -DIDF_TARGET=esp32s3 \
+#     -DSDKCONFIG=sdkconfig \
+#     -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.roastsim.defaults"
+# or, via the wrapper, `make build-roastersim` / `make menuconfig-roastersim`.
+#
+# The on-device roast simulator selects Transport::Mock in
+# main/cubean_bridge_demo.cpp: it synthesises the roaster status frames and the
+# factory-panel control frames, so the roaster UART0 (GPIO43/44) is never
+# touched. The synthetic data feeds every enabled host transport (BLE and/or
+# direct USB-Serial), so a scanner / HiBean / Artisan can discover and read the
+# device without the roaster connected. The production build leaves this off
+# (see sdkconfig.production.defaults) to read the real roaster UART.
+
+CONFIG_CUBEAN_ROASTSIM_ENABLE=y
+
+# Mock roaster/panel scenario: full roast (16 -> 180 -> 70 -> 110 -> 160 ->
+# 194 -> 130 C with heat/fan interpolation). Switch to another
+# CUBEAN_ROASTSIM_PROFILE_* option to exercise the other profiles.
+CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS=200
+CONFIG_CUBEAN_ROASTSIM_PROFILE_FULL_ROAST=y
+CONFIG_CUBEAN_ROASTSIM_RATE_DECI_C_PER_S=50
+CONFIG_CUBEAN_ROASTSIM_EMIT_PANEL=y

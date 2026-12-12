@@ -1,17 +1,21 @@
 # Cubean ESP32 roaster controller - build environment entry points.
 #
 # The firmware itself is built by ESP-IDF's CMake build system (CMakeLists.txt,
-# main/CMakeLists.txt, sdkconfig.defaults). This Makefile is only a thin Docker
+# main/CMakeLists.txt, sdkconfig.*.defaults). This Makefile is only a thin Docker
 # wrapper around it: every target runs `idf.py` (or plain `cmake`) inside the
 # container described by compose.yaml, so the host needs nothing but docker.
 #
 # Override variables on the command line, e.g.
 #   make build-roastersim IDF_VERSION=v6.1.1 TARGET=esp32s3 PORT=/dev/ttyACM0
+#
+# Toolchain/flasher versions live in .env so `make` and `docker compose` agree
+# (compose reads it directly; the Makefile includes it here). Command-line
+# overrides still win over both.
+-include .env
 
 IDF_VERSION ?= v6.1.1
 PORT        ?= /dev/ttyACM0
 TARGET      ?= esp32s3
-IMAGE       ?= cubean-esp32-idf:$(IDF_VERSION)
 COMPOSE     ?= docker compose
 ARGS        ?=
 
@@ -34,9 +38,23 @@ FLASH_BAUD   ?= 460800
 MONITOR_BAUD ?= 115200
 HOST_UID     ?= $(shell id -u)
 HOST_GID     ?= $(shell id -g)
+
+# Compose resolves its variables from the environment (plus .env). The image's
+# non-root user must match the host, and compose's own ${UID:-1000} fallback is
+# wrong on hosts with another id because UID/GID are shell builtins that are
+# never exported. Export the computed values so `make image` (compose build) and
+# the flash service always agree.
+export IDF_VERSION ESPTOOL_VERSION ESP_IDF_MONITOR_VERSION
+export HOST_UID HOST_GID
+
 # Build tree / sdkconfig the flash and monitor services operate on. The
-# production targets override this; build/ stays the default demo tree.
+# production targets override this; build/ stays the default simulated-roaster tree.
 BUILD_DIR    ?= build
+
+# Simulated-roaster build (the default build/ tree): the shared project defaults
+# plus the roast-simulator overlay (synthetic roaster, no UART). ESP-IDF only
+# auto-loads sdkconfig.defaults, so the overlay must be named explicitly.
+ROASTSIM_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.roastsim.defaults
 
 # Forward the port (compose maps ${PORT}), the device gid, the host user and the
 # engine choice to the flash service.
@@ -45,16 +63,12 @@ DEVICE_ENV = PORT=$(PORT) DEVICE_GID=$(DEVICE_GID) DOCKER_CONTEXT=$(DEVICE_CONTE
 
 # Run a command in the flash container. The esptool/monitor invocations mirror
 # what `idf.py flash` / `idf.py monitor` execute (see build/build.ninja).
-RUN_FLASH = $(DEVICE_ENV) $(COMPOSE) --profile flash run --rm flash
+# --build re-evaluates the flasher image (Dockerfile + ESPTOOL_VERSION /
+# ESP_IDF_MONITOR_VERSION build args) on every use, so bumping a version in
+# .env cannot silently keep a stale image behind the unchanged IDF_VERSION tag;
+# the layers are cached, so the check costs almost nothing.
+RUN_FLASH = $(DEVICE_ENV) $(COMPOSE) --profile flash run --rm --build flash
 ESPTOOL   = python -m esptool --chip $(TARGET) --port $(PORT)
-
-# One place for the image build, so it can target either engine.
-IMAGE_BUILD = docker build \
-	  --target dev \
-	  --build-arg IDF_VERSION=$(IDF_VERSION) \
-	  --build-arg USER_UID=$(shell id -u) \
-	  --build-arg USER_GID=$(shell id -g) \
-	  -t $(IMAGE) .
 
 # QEMU emulation (see README "Running in QEMU"). QEMU needs its own sdkconfig
 # because the USB-Serial-JTAG secondary console used on hardware is not
@@ -65,7 +79,7 @@ QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
 
 # Production build (see sdkconfig.production.defaults): the real roaster UART in
 # monitor-only mode forwarded to BLE (HiBean) + USB-Serial (Artisan), console
-# off, no demo/mock source. Its own build tree keeps build/ (demo) and
+# off, no roast simulator. Its own build tree keeps build/ (roastsim) and
 # build-qemu/ untouched.
 PROD_BUILD      ?= build-production
 PROD_SDKCONFIG  ?= sdkconfig.production
@@ -82,7 +96,7 @@ help: ## show this help
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-28s %s\n", $$1, $$2}'
 
 image: ## build the docker image (stage "dev" on top of espressif/idf)
-	$(IMAGE_BUILD)
+	$(COMPOSE) build idf
 
 shell: ## open a bash shell inside the build environment
 	$(COMPOSE) run --rm idf
@@ -91,16 +105,17 @@ idf: ## run an arbitrary idf.py command: make idf ARGS="--version"
 	$(COMPOSE) run --rm idf idf.py $(ARGS)
 
 set-target: ## select the chip target and regenerate sdkconfig (default esp32s3)
-	$(COMPOSE) run --rm idf idf.py set-target $(TARGET)
+	$(COMPOSE) run --rm idf idf.py -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" set-target $(TARGET)
 
 configure-roastersim: ## configure the simulated-roaster CMake build tree (cmake -B build -G Ninja)
-	$(COMPOSE) run --rm idf cmake -B build -G Ninja -DIDF_TARGET=$(TARGET)
+	$(COMPOSE) run --rm idf cmake -B build -G Ninja -DIDF_TARGET=$(TARGET) \
+	  -DSDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)"
 
 compile-roastersim: ## compile the simulated-roaster CMake build tree (cmake --build build)
 	$(COMPOSE) run --rm idf cmake --build build
 
 build-roastersim: ## configure and build the simulated-roaster firmware (idf.py build)
-	$(COMPOSE) run --rm idf idf.py build
+	$(COMPOSE) run --rm idf idf.py -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" build
 
 configure-qemu: ## configure the separate QEMU build tree and sdkconfig
 	$(COMPOSE) run --rm idf cmake -B $(QEMU_BUILD) -G Ninja \
@@ -181,7 +196,7 @@ flash-production: check-port build-production ## build + flash the production fi
 	  --before=default-reset --after=hard-reset write-flash @flash_args
 
 menuconfig-roastersim: ## open the interactive project configuration for the simulated roaster
-	$(COMPOSE) run --rm idf idf.py menuconfig
+	$(COMPOSE) run --rm idf idf.py -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" menuconfig
 
 check-port: ## internal: verify the serial/JTAG device and the device engine
 	@test -e "$(PORT)" || { \

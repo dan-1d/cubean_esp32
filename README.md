@@ -169,14 +169,15 @@ ESP-IDF **v6.1.1** (latest stable) is used within a Docker container to build th
 The container is based on Espressif's official `espressif/idf:v6.1.1` image (Ubuntu 24.04, toolchains and Python environment preinstalled). A multi-stage build keeps the core toolchain in a separate stage, so re-building the leaf build container (extra tooling, user mapping) never re-downloads or re-builds the ESP-IDF toolchain.
 
 Layout:
-- `Dockerfile`: stage `idf` (Espressif image, core dependencies) → stage `dev` (non-root user matching the host UID/GID, `clang-format`/`clang-tidy`, ccache) and a separate stage `flash` (esptool + serial monitor, used only for `make flash-roastersim`/`make monitor-roastersim`).
+- `Dockerfile`: stage `flash` (esptool + serial monitor, used only for `make flash-roastersim`/`make monitor-roastersim`) and stage `dev` (Espressif's image plus host-side tooling such as `clang-format`/`clang-tidy`/`clang-tools`, a non-root user matching the host UID/GID, and ccache). `dev` is the last stage, so a plain `docker build .` produces the build image; `make image` builds it through compose.
+- `.env`: single source of truth for `IDF_VERSION`, `ESPTOOL_VERSION` and `ESP_IDF_MONITOR_VERSION` (read by `docker compose` and included by the Makefile; the Dockerfile ARG defaults mirror it for standalone builds — bump both together).
 - `compose.yaml`: `idf` service for build/configure, `flash` service (profile `flash`) that maps the USB-serial/JTAG device and runs the small `flash` stage.
 - `Makefile`: thin wrappers around `idf.py` inside the container.
 
 Quick start:
 
 ```sh
-make image                 # build the container (first run pulls ~4 GB)
+make image                 # build the build image via compose (first run pulls ~4 GB; ~9 GB on disk)
 make set-target            # idf.py set-target esp32s3
 make build-roastersim          # idf.py build (simulated-roaster firmware)
 make flash-monitor-roastersim  # flash + serial monitor on /dev/ttyACM0 (PORT=... to override)
@@ -185,7 +186,7 @@ make menuconfig-roastersim     # interactive configuration
 make shell                 # arbitrary work inside the environment
 ```
 
-`make help` lists all targets. The ccache directory lives in a named Docker volume, so rebuilds are fast even across containers; the image sets `CCACHE_COMPILERCHECK=content` because Docker reports unstable toolchain mtimes, which would otherwise force a 100% cache miss on every build.
+`make help` lists all targets. The ccache directory lives in a named Docker volume (`CCACHE_MAXSIZE=5G`), so rebuilds are fast even across containers; the image sets `CCACHE_COMPILERCHECK=content` because Docker reports unstable toolchain mtimes, which would otherwise force a 100% cache miss on every build. `HOST_UID`/`HOST_GID` (default: your `id -u`/`id -g`) are exported to compose so the container user always matches the host, also when the image is built through compose rather than `make image`.
 
 ### Flashing over USB
 
@@ -198,9 +199,12 @@ separate `flash` Dockerfile stage (`python:3.14-slim` + `esptool` +
 engine that owns the USB device never needs a copy of the toolchain. Builds stay
 wherever your active `docker` context points; the two versions
 (`ESPTOOL_VERSION`, `ESP_IDF_MONITOR_VERSION`) are pinned to the ones shipped
-inside `espressif/idf:${IDF_VERSION}` and must be bumped together with it. The
-flasher image is built automatically in the device engine on first use (the
-`python:3.14-slim` base is usually already cached).
+inside `espressif/idf:${IDF_VERSION}`, live in `.env`, and must be bumped
+together with it. The flasher base image is digest-pinned (`python:3.14-slim`),
+and every `make flash-*`/`make monitor-*` runs `docker compose run --build
+flash`, so the flasher image is built in the device engine on first use and
+refreshed whenever a version (or the Dockerfile) changes; cached layers make the
+check cheap. The project tree is mounted read-only in that container.
 
 Two host-side conditions must hold:
 
@@ -237,17 +241,18 @@ messages are decoded by the firmware, but stack-address symbolication needs the
 `xtensa-esp32s3-elf` toolchain, which the small flasher image does not ship.
 
 
-## Production build (real UART, no demo)
+## Production build (real UART, no simulator)
 
-The default `make build-roastersim` / `sdkconfig.defaults` is the **demo** configuration:
-`CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` serves a synthetic bean-temperature profile
+The default `make build-roastersim` build (shared `sdkconfig.defaults` plus the
+`sdkconfig.roastsim.defaults` overlay) is the **simulated-roaster** configuration:
+`CONFIG_CUBEAN_ROASTSIM_ENABLE=y` serves a synthetic bean-temperature profile
 over BLE/USB and never touches the roaster UART. For a real deployment use the
 production target, which builds a separate tree (`build-production/`,
 `sdkconfig.production`) from `sdkconfig.defaults` + `sdkconfig.production.defaults`
 and:
 
-- disables the dummy/mock source (`CONFIG_CUBEAN_BLE_DUMMY_SOURCE` off) so the
-  TC4 bridge reads the **real roaster UART0** (GPIO43/44);
+- leaves the roast simulator off (`CONFIG_CUBEAN_ROASTSIM_ENABLE` unset, its
+  Kconfig default) so the TC4 bridge reads the **real roaster UART0** (GPIO43/44);
 - keeps **monitor-only** mode (`CONFIG_CUBEAN_UART_MODE_MONITOR=y`) — the factory
   panel still owns the roaster; the ESP32 taps UART0 (roaster status) and UART1
   (panel commands) and forwards decoded status to the hosts;
@@ -275,29 +280,31 @@ cmake -B build-production -G Ninja -DIDF_TARGET=esp32s3 \
 idf.py -B build-production build
 ```
 
-## BLE bring-up without the roaster (dummy mode)
+## BLE bring-up without the roaster (roast simulator)
 
 If a BLE scanner does not see the device, isolate Bluetooth from the roaster
-link. With `CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` the firmware starts the
+link. With `CONFIG_CUBEAN_ROASTSIM_ENABLE=y` the firmware starts the
 NUS/TC4-HiBean bridge on a synthetic bean-temperature profile
 (`Transport::Mock`) instead of the Cubean UART, so the roaster UART0
-(GPIO43/44) is never touched. The device advertises and serves dummy status
+(GPIO43/44) is never touched. The device advertises and serves synthetic status
 lines regardless of the UART bring-up.
 
-This is the **default configuration** (`sdkconfig.defaults` enables
-`CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED`, `CONFIG_CUBEAN_BLE_ENABLE` and
-`CONFIG_CUBEAN_BLE_DUMMY_SOURCE`, with the serial console enabled). Toggle it in
+This is the **default build**: `sdkconfig.defaults` enables
+`CONFIG_BT_ENABLED`, `CONFIG_BT_NIMBLE_ENABLED` and `CONFIG_CUBEAN_BLE_ENABLE`
+(with the serial console enabled), and the `sdkconfig.roastsim.defaults` overlay
+sets `CONFIG_CUBEAN_ROASTSIM_ENABLE=y`. Toggle it in
 `make menuconfig-roastersim`:
 
-- *Cubean BLE stream (HiBean)* → **Feed dummy roaster data over BLE (no UART,
-  BLE bring-up)**.
+- *Cubean roast simulator (synthetic roaster)* → **Use the on-device roast
+  simulator (no roaster UART)**.
 - Component config → *ESP System Settings* → console channels. The defaults use
   UART0 as the console. The USB-Serial/JTAG port is used by the direct TC4 link,
   so it is not a console mirror; `make monitor-roastersim` on `/dev/ttyACM0` shows TC4 data,
   not logs (logs are on the UART0 pins).
 
-`sdkconfig.ble-demo.defaults` mirrors these defaults for a fresh configuration.
-Build, flash and monitor as usual:
+`make build-roastersim` passes both files explicitly
+(`SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.roastsim.defaults"`) so a
+fresh configuration gets the same result. Build, flash and monitor as usual:
 
 ```sh
 make build-roastersim
@@ -310,7 +317,7 @@ scanner as `CUBEAN_ESP32` (or the configured `CONFIG_CUBEAN_BLE_DEVICE_NAME`):
 ```
 I (xxx) cubean_mock: mock roaster started (no UART, 200 ms between frames)
 I (xxx) cubean_ble: NUS advertising as "CUBEAN_ESP32"
-I (xxx) cubean_hibean_app: HiBean/TC4 bridge started (BLE name "CUBEAN_ESP32", MTU 158, mode monitor-only, dummy roaster data)
+I (xxx) cubean_hibean_app: HiBean/TC4 bridge started (BLE name "CUBEAN_ESP32", MTU 158, mode monitor-only, roast simulator data)
 I (xxx) cubean_ble: central connected
 I (xxx) cubean_hibean: HiBean subscribed
 ```
@@ -318,7 +325,7 @@ I (xxx) cubean_hibean: HiBean subscribed
 Connect HiBean/Artisan in TC4 mode: the status lines
 (`0,<ET>,<BT>,<heat>,<fan>`, i.e. TC4 channel 1 = ET, channel 2 = BT) carry the
 synthetic profile and are pushed every
-`CONFIG_CUBEAN_BLE_DUMMY_INTERVAL_MS` while a client is subscribed (and returned
+`CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS` while a client is subscribed (and returned
 for each `READ`). Commands from the client are accepted and logged
 (`cubean_mock: TX (mock) ...`) but never transmitted. The readings are a fixed
 profile, not measurements.
@@ -331,10 +338,17 @@ The firmware is built with the ESP-IDF CMake build system (see the ESP-IDF "Get 
 - `CMakeLists.txt` — project definition; the order `cmake_minimum_required()` → `include($ENV{IDF_PATH}/tools/cmake/project.cmake)` → `project(cubean_esp32)` is required by ESP-IDF.
 - `main/CMakeLists.txt` — `idf_component_register(...)` for the `main` component.
 - `main/main.cpp` — application entry point (`app_main`).
-- `sdkconfig.defaults` — default configuration; pins `CONFIG_IDF_TARGET="esp32s3"` so no explicit target selection is needed.
+- `sdkconfig.defaults` — shared project configuration; pins `CONFIG_IDF_TARGET="esp32s3"` so no explicit target selection is needed. `sdkconfig.roastsim.defaults` adds the simulated-roaster overlay used by `make build-roastersim`.
 - `components/<name>/` — additional ESP-IDF components (UART link to HW Control, BLE stream, TC4/HiBean bridge, PID control, MQTT bridge, ...). They are discovered automatically and pulled into `main` via `PRIV_REQUIRES`.
 - `sdkconfig` and `build/` — generated, not committed.
 - `.clang-format` — code style used by `make fmt` (ESP-IDF C style: 4-space indent, braces on their own line, 120 columns).
+
+> **Renamed Kconfig symbols (migration).** The roast-simulator options were
+> renamed from `CONFIG_CUBEAN_BLE_DUMMY_*` to `CONFIG_CUBEAN_ROASTSIM_*`, and the
+> `sdkconfig.ble-demo.defaults` snippet was removed. If you have an existing
+> generated `sdkconfig` (or `sdkconfig.qemu` / `sdkconfig.production`), delete it
+> (or run `make fullclean`) so the defaults are re-applied; otherwise the new
+> options keep their Kconfig default (`CUBEAN_ROASTSIM_ENABLE=n`).
 
 Build steps from the ESP-IDF guide and their containerised equivalents:
 
@@ -346,7 +360,7 @@ Build steps from the ESP-IDF guide and their containerised equivalents:
 | `idf.py -p PORT flash monitor` | `make flash-monitor-roastersim` |
 | `idf.py size` | `make size` |
 
-`make build-roastersim` calls `idf.py build`, which drives CMake + Ninja in `build/`. To drive CMake directly, `make configure-roastersim` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3`) and `make compile-roastersim` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
+`make build-roastersim` calls `idf.py build`, which drives CMake + Ninja in `build/`. To drive CMake directly, `make configure-roastersim` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3 -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.roastsim.defaults"`) and `make compile-roastersim` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
 
 
 ## Running in QEMU
@@ -440,8 +454,9 @@ Cubean link on the ESP32, with no UART and no hardware:
 The raw code is encoded with the inverse of the firmware's LOW/HIGH curves and
 decoded by the normal `MetricHandler` panel path, so the reading tracks the
 simulated temperature continuously across the ~80 °C ADC hand-off. The mock is
-selected with `CONFIG_CUBEAN_BLE_DUMMY_SOURCE=y` (the default demo build) and is
-configurable in `make menuconfig-roastersim` → *Cubean BLE stream*:
+selected with `CONFIG_CUBEAN_ROASTSIM_ENABLE=y` (the default simulated-roaster
+build) and is configurable in `make menuconfig-roastersim` → *Cubean roast
+simulator (synthetic roaster)*:
 
 | Profile | Temperature schedule |
 |---|---|
@@ -465,8 +480,8 @@ The default full roast also interpolates the panel setpoints:
 | 140 | 130 | 0 | 100 |
 
 It follows this timeline directly (no rate limiting) and holds the final
-keyframe afterwards. `CUBEAN_BLE_DUMMY_RATE_DECI_C_PER_S` only applies to the
-non-keyframed scenarios. `CUBEAN_BLE_DUMMY_EMIT_PANEL` (default on) publishes
+keyframe afterwards. `CUBEAN_ROASTSIM_RATE_DECI_C_PER_S` only applies to the
+non-keyframed scenarios. `CUBEAN_ROASTSIM_EMIT_PANEL` (default on) publishes
 the synthetic panel frames; leave it on so the family nibble selects the
 correct curve. The profiles and the real decode path are covered by a host
 test:
@@ -523,10 +538,10 @@ Artisan's `READ`; only the BLE transport also streams unsolicited status lines.
 > receive erroneous (wrong-scale) temperature data. Configure the same unit on
 > every connected host, or connect only one host at a time.
 
-The default build keeps the BLE dummy source on, so both hosts see the synthetic
-profile until the roaster is attached (disable `CONFIG_CUBEAN_BLE_DUMMY_SOURCE`).
+The default build keeps the roast simulator on, so both hosts see the synthetic
+profile until the roaster is attached (disable `CONFIG_CUBEAN_ROASTSIM_ENABLE`).
 Because the USB-Serial/JTAG port carries TC4, it cannot also be the log console;
-logs stay on UART0 for the dummy build. See `docs/usb_serial_artisan.md`.
+logs stay on UART0 for the simulated-roaster build. See `docs/usb_serial_artisan.md`.
 
 ### Artisan BLE bridge
 

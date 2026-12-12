@@ -1,10 +1,12 @@
 /*
- * Synthetic roaster link for BLE bring-up (Transport::Mock, private header).
+ * Synthetic roaster link for the on-device roast simulator (Transport::Mock,
+ * private header).
  *
  * Touches no UART peripheral and no GPIOs: a FreeRTOS task emits a ramping
- * bean-temperature profile as valid Cubean status frames so the BLE / TC4-HiBean
- * path can be validated (and the device discovered by a scanner) without the
- * roaster connected. See CONFIG_CUBEAN_BLE_DUMMY_SOURCE.
+ * bean-temperature profile as valid Cubean status frames so the TC4 host paths
+ * (BLE/HiBean and USB-Serial/Artisan) can be validated (and the device
+ * discovered by a scanner) without the roaster connected. See
+ * CONFIG_CUBEAN_ROASTSIM_ENABLE.
  */
 #pragma once
 

@@ -32,7 +32,7 @@ enum class MockScenario : std::uint8_t
     Drop,          // 190 C -> 60 C, HIGH range cooling into LOW
     HotCharge,     // 180 C -> 70 C (drop) -> 150 C (reheat)
     FullRoast,     // time-keyframed 140 s roast (temperature/heat/fan)
-    LegacyRamp,    // 80 C -> 260 C ping-pong (previous dummy-BLE behaviour)
+    LegacyRamp,    // 80 C -> 260 C ping-pong (previous BLE demo behaviour)
 };
 
 struct MockProfileConfig

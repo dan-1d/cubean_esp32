@@ -6,8 +6,6 @@ sdkconfig
 sdkconfig.old
 sdkconfig.qemu
 sdkconfig.qemu.old
-sdkconfig.ble-demo
-sdkconfig.ble-demo.old
 *.bin
 *.elf
 *.map
@@ -26,3 +24,6 @@ sdkconfig.ble-demo.old
 build-production/
 sdkconfig.production
 sdkconfig.production.old
+
+# Private Artisan Logs
+artisan_config/logs

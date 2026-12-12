@@ -8,20 +8,21 @@ services:
       target: dev
       args:
         IDF_VERSION: ${IDF_VERSION:-v6.1.1}
-        USER_UID: ${UID:-1000}
-        USER_GID: ${GID:-1000}
+        # The Makefile exports the host ids (compose's ${UID:-1000} fallback is
+        # wrong on hosts with another id: UID/GID are never exported by sh).
+        USER_UID: ${HOST_UID:-1000}
+        USER_GID: ${HOST_GID:-1000}
+        # Set INSTALL_DEV_EXTRAS=0 for a leaner image (no clang/jq/vim/usbutils).
+        INSTALL_DEV_EXTRAS: ${INSTALL_DEV_EXTRAS:-1}
     image: cubean-esp32-idf:${IDF_VERSION:-v6.1.1}
     working_dir: /project
     tty: true
     stdin_open: true
     environment:
-      IDF_GIT_SAFE_DIR: /project
       CCACHE_DIR: /home/dev/.ccache
     volumes:
       - .:/project
       - ccache:/home/dev/.ccache
-    group_add:
-      - dialout
 
   # Flash / monitor the roaster over its USB-serial/JTAG port.
   #   docker compose --profile flash run --rm flash python -m esptool \
@@ -50,7 +51,9 @@ services:
     environment:
       HOME: /tmp
     volumes:
-      - .:/project
+      # Read-only: flashing/monitoring only read @flash_args and the ELF, so the
+      # device engine never needs write access to the host tree.
+      - .:/project:ro
     devices:
       - ${PORT:-/dev/ttyACM0}:${PORT:-/dev/ttyACM0}
     group_add:

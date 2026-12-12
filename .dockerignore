@@ -2,11 +2,16 @@
 .gitignore
 build
 build-qemu
+build-production
 managed_components
 sdkconfig
 sdkconfig.old
 sdkconfig.qemu
 sdkconfig.qemu.old
+sdkconfig.production
+sdkconfig.production.old
+sdkconfig.usb-serial
+sdkconfig.usb-serial.old
 dependencies.lock
 .ccache
 **/__pycache__

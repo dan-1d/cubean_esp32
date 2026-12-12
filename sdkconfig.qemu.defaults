@@ -27,9 +27,12 @@ CONFIG_CUBEAN_UART_PANEL_PORT=2
 # BLE stream component then compiles its stub implementation. Disable the BLE
 # features explicitly too: sdkconfig.defaults enables them, and they depend on
 # Bluetooth, so leaving them set would raise Kconfig dependency warnings.
+# The roast simulator is also off (its Kconfig default is n and this build does
+# not include sdkconfig.roastsim.defaults), so the emulated UART demo below is
+# the only data source.
 # CONFIG_BT_ENABLED is not set
 # CONFIG_CUBEAN_BLE_ENABLE is not set
-# CONFIG_CUBEAN_BLE_DUMMY_SOURCE is not set
+# CONFIG_CUBEAN_ROASTSIM_ENABLE is not set
 
 # QEMU does not emulate the USB-Serial/JTAG peripheral either, and the emulated
 # run uses only the UART demo + simulator. Keep the direct USB TC4 transport off

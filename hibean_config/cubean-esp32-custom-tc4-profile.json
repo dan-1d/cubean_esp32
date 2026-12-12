@@ -1,0 +1,64 @@
+{
+  "kind": "hibean.tc4.custom.profile",
+  "profileVersion": 1,
+  "config": {
+    "schemaVersion": 2,
+    "transportType": "ble",
+    "transport": {
+      "identifier": "EC:D6:1B:3E:4C:92",
+      "serviceUuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+      "writeCharacteristicUuid": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+      "notifyCharacteristicUuid": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+    },
+    "initializationCommands": [],
+    "statusPolling": {
+      "command": "READ",
+      "intervalMillis": 1000,
+      "messageSeparator": "\n",
+      "fields": [
+        {
+          "signal": "bean_temperature",
+          "type": "double",
+          "index": 2
+        },
+        {
+          "signal": "heater_power",
+          "type": "integer",
+          "index": 3
+        },
+        {
+          "signal": "fan_speed",
+          "type": "integer",
+          "index": 4
+        }
+      ]
+    },
+    "actuatorCommandSeparator": "\n",
+    "actuators": {
+      "heater": {
+        "enabled": false,
+        "mode": "toggle",
+        "commandTemplate": "",
+        "safeValue": 0
+      },
+      "fan": {
+        "enabled": false,
+        "mode": "toggle",
+        "commandTemplate": "",
+        "safeValue": 0
+      },
+      "drum": {
+        "enabled": false,
+        "mode": "toggle",
+        "commandTemplate": "",
+        "safeValue": 0
+      },
+      "coolingFan": {
+        "enabled": false,
+        "mode": "toggle",
+        "commandTemplate": "",
+        "safeValue": 0
+      }
+    }
+  }
+}

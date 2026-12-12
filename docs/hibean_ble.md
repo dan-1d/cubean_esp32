@@ -93,7 +93,7 @@ them over a separate JSON/WebSocket API rather than the TC4 `READ` line.
 
 ## Configuration
 
-`make menuconfig-roastersim` → **Cubean BLE stream (HiBean)**:
+`make menuconfig-roastersim` → **Cubean BLE TC4 stream (HiBean/Artisan)**:
 
 - `CUBEAN_BLE_ENABLE` — start the bridge from `app_main` (requires Bluetooth +
   NimBLE; default `y` when Bluetooth is available).
@@ -105,6 +105,9 @@ them over a separate JSON/WebSocket API rather than the TC4 `READ` line.
 `sdkconfig.defaults` enables Bluetooth with the NimBLE host so the BLE component
 is built. `sdkconfig.qemu.defaults` disables Bluetooth: QEMU does not emulate it,
 so the BLE component compiles a null stream there and the firmware still links.
+The simulated-roaster overlay (`sdkconfig.roastsim.defaults`) enables
+`CONFIG_CUBEAN_ROASTSIM_ENABLE`, which feeds this transport (and the USB-Serial
+transport) from synthetic data instead of the roaster UART.
 
 ## Validation
 

@@ -1,4 +1,4 @@
-# Production firmware defaults: real roaster UART -> BLE + USB-Serial, no demo.
+# Production firmware defaults: real roaster UART -> BLE + USB-Serial, no simulator.
 #
 # This is combined with sdkconfig.defaults to seed a dedicated build tree:
 #   cmake -B build-production -G Ninja -DIDF_TARGET=esp32s3 \
@@ -6,14 +6,15 @@
 #     -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production.defaults"
 # or, via the wrapper, `make production` / `make prod-flash`.
 #
-# Unlike the demo defaults, the roaster link is the real UART0 (GPIO43/44), not
-# Transport::Mock, so the TC4 bridge forwards actual measurements to the BLE
-# (HiBean) and USB-Serial (Artisan) hosts.
+# Unlike the simulated-roaster defaults, the roaster link is the real UART0
+# (GPIO43/44), not Transport::Mock, so the TC4 bridge forwards actual
+# measurements to the BLE (HiBean) and USB-Serial (Artisan) hosts.
 
-# Use the real roaster UART. This is the "BLE demo" switch: when it is off,
-# main/cubean_bridge_demo.cpp selects Transport::Pins instead of the synthetic
-# mock source.
-# CONFIG_CUBEAN_BLE_DUMMY_SOURCE is not set
+# Use the real roaster UART. The on-device roast simulator is intentionally left
+# off: this build combines sdkconfig.defaults with this file only (not
+# sdkconfig.roastsim.defaults), so CUBEAN_ROASTSIM_ENABLE keeps its default n and
+# main/cubean_bridge_demo.cpp selects Transport::Pins instead of the mock source.
+# CONFIG_CUBEAN_ROASTSIM_ENABLE is not set
 
 # Keep the factory panel in control: the ESP32 only taps the roaster status
 # stream (UART0 RX, GPIO43) and the panel command stream (UART1 RX, GPIO44) and

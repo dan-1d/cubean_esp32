@@ -88,7 +88,7 @@ over the original cable and the ESP32 merely listens.
 ```text
 components/cubean_uart_interface/
 ├── CMakeLists.txt
-├── Kconfig                     # menuconfig defaults (demo + hardware params)
+├── Kconfig                     # menuconfig defaults (simulator + hardware params)
 ├── include/                    # public API (no ESP-IDF types leak here)
 │   ├── cubean_protocol.hpp     # constants, enums, checksum
 │   ├── cubean_frames.hpp       # RX/TX data classes

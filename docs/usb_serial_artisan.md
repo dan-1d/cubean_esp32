@@ -157,8 +157,8 @@ In `make menuconfig-roastersim`:
 
 `sdkconfig.usb-serial.defaults` is a reference snippet with these values, meant
 to seed a fresh configuration (pass both files via `-D SDKCONFIG_DEFAULTS=...`,
-as `sdkconfig.ble-demo.defaults` is used). It is not merged into an existing
-`sdkconfig` automatically.
+e.g. `sdkconfig.defaults;sdkconfig.usb-serial.defaults`). It is not merged into
+an existing `sdkconfig` automatically.
 
 ## Artisan Scope setup
 
@@ -186,7 +186,7 @@ link); Artisan's "115200 8N1" setting is harmless.
 
 Both transports are attached to a single `Tc4Bridge`, so commands from either
 host drive the same roaster and both see one consistent `commanded_` state. The
-default dummy-source build feeds both the same synthetic profile.
+default roast-simulator build feeds both the same synthetic profile.
 
 ## Validation
 

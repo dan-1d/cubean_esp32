@@ -1,4 +1,4 @@
-menu "Cubean BLE stream (HiBean)"
+menu "Cubean BLE TC4 stream (HiBean/Artisan)"
 
     config CUBEAN_BLE_ENABLE
         bool "Start the BLE/TC4-HiBean bridge in app_main"
@@ -41,78 +41,5 @@ menu "Cubean BLE stream (HiBean)"
             non-zero interval to additionally push a status line at that period
             (the reference firmware's telemetry cadence is 200 ms). 0 keeps the
             strictly polled behaviour of the reference.
-
-    config CUBEAN_BLE_DUMMY_SOURCE
-        bool "Feed dummy roaster data over BLE (no UART, BLE bring-up)"
-        depends on CUBEAN_BLE_ENABLE
-        default y
-        help
-            Runs the NUS/TC4-HiBean bridge on synthetic roaster status frames
-            instead of the Cubean UART. The UART0 peripheral and its GPIOs
-            (GPIO43/44 on the ESP32-S3) are never touched, so Bluetooth
-            advertising is decoupled from the roaster link. Use this to verify
-            that a BLE scanner / HiBean / Artisan can discover and read the
-            device without the roaster connected. Temperature readings are a
-            fixed synthetic profile, not measurements.
-
-            Enabled by default so a freshly configured build advertises and
-            serves dummy TC4 data over BLE out of the box. Disable it to use
-            the real roaster UART on GPIO43/44.
-
-    config CUBEAN_BLE_DUMMY_INTERVAL_MS
-        int "Dummy roaster frame interval (ms)"
-        depends on CUBEAN_BLE_DUMMY_SOURCE
-        range 20 10000
-        default 200
-        help
-            Period between synthetic roaster status frames in dummy mode.
-            These frames update the cached temperature pushed to HiBean over
-            BLE.
-
-    choice CUBEAN_BLE_DUMMY_PROFILE
-        prompt "Dummy roaster temperature profile"
-        depends on CUBEAN_BLE_DUMMY_SOURCE
-        default CUBEAN_BLE_DUMMY_PROFILE_FULL_ROAST
-        help
-            The mock roaster emits both roaster status frames and factory-panel
-            control frames. The panel frame carries the LOW/HIGH ADC family
-            nibble, so the firmware's normal MetricHandler decodes the
-            temperature exactly as it would on the real link.
-
-        config CUBEAN_BLE_DUMMY_PROFILE_FULL_ROAST
-            bool "Full roast (16 -> 180 -> 70 -> 110 -> 160 -> 194 -> 130 C with heat/fan)"
-        config CUBEAN_BLE_DUMMY_PROFILE_NORMAL_PREHEAT
-            bool "Normal preheat (16 C -> 180 C)"
-        config CUBEAN_BLE_DUMMY_PROFILE_HOT_START
-            bool "Hot start (90 C -> 180 C)"
-        config CUBEAN_BLE_DUMMY_PROFILE_DROP
-            bool "Drop (190 C -> 60 C)"
-        config CUBEAN_BLE_DUMMY_PROFILE_HOT_CHARGE
-            bool "Hot charge (180 C -> 70 C -> 150 C)"
-        config CUBEAN_BLE_DUMMY_PROFILE_LEGACY_RAMP
-            bool "Legacy ping-pong ramp (80 C -> 260 C)"
-    endchoice
-
-    config CUBEAN_BLE_DUMMY_RATE_DECI_C_PER_S
-        int "Dummy temperature rate (0.1 C/s)"
-        depends on CUBEAN_BLE_DUMMY_SOURCE
-        range 1 200
-        default 50
-        help
-            Maximum simulated temperature change, in tenths of a degree per
-            second, for the ramp scenarios (normal preheat, hot start, drop,
-            hot charge). At the default 200 ms frame interval 50 (5.0 C/s)
-            gives at most 1 C per frame. The full-roast profile ignores this
-            and follows its own keyframe timeline.
-
-    config CUBEAN_BLE_DUMMY_EMIT_PANEL
-        bool "Emit synthetic factory-panel control frames"
-        depends on CUBEAN_BLE_DUMMY_SOURCE
-        default y
-        help
-            Publish controller -> roaster panel frames alongside the roaster
-            status frames. Their [7] family nibble selects the LOW or HIGH
-            temperature curve in the firmware. Leave enabled; only disable it
-            to exercise the automatic (panel-less) curve selection.
 
 endmenu

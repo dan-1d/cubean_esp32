@@ -20,10 +20,10 @@ BTfunction=
 BTlcd=true
 BTprojectFlag=true
 BackgroundAlpha=0.3
-ChannelTares=0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-Colors=@Variant(\0\0\0\b\0\0\0$\0\0\0\x18\0\x61\0n\0\x61\0l\0y\0s\0i\0s\0m\0\x61\0s\0k\0\0\0\n\0\0\0\xe\0#\0\x62\0\x61\0\x62\0\x61\0\x62\0\x61\0\0\0\xe\0\x61\0u\0\x63\0\x61\0r\0\x65\0\x61\0\0\0\n\0\0\0\xe\0#\0\x37\0\x33\0\x37\0\x31\0\x37\0\x30\0\0\0\x10\0\x61\0u\0\x63\0g\0u\0i\0\x64\0\x65\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x30\0\x30\0\x30\0\x30\0\0\0\x14\0\x62\0\x61\0\x63\0k\0g\0r\0o\0u\0n\0\x64\0\0\0\n\0\0\0\xe\0#\0\x32\0\x61\0\x32\0\x61\0\x32\0\x61\0\0\0\x1a\0\x62\0g\0\x65\0v\0\x65\0n\0t\0m\0\x61\0r\0k\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x16\0\x62\0g\0\x65\0v\0\x65\0n\0t\0t\0\x65\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x30\0\x30\0\x30\0\x30\0\0\0\x4\0\x62\0t\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x30\0\x30\0\x30\0\x30\0\0\0\f\0\x63\0\x61\0n\0v\0\x61\0s\0\0\0\n\0\0\0\xe\0#\0\x32\0\x35\0\x33\0\x39\0\x34\0\x61\0\0\0\xe\0\x64\0\x65\0l\0t\0\x61\0\x62\0t\0\0\0\n\0\0\0\xe\0#\0\x31\0\x31\0\x38\0\x30\0\x66\0\x66\0\0\0\xe\0\x64\0\x65\0l\0t\0\x61\0\x65\0t\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x61\0\x35\0\x30\0\x30\0\0\0\x4\0\x65\0t\0\0\0\n\0\0\0\xe\0#\0\x35\0\x38\0\x64\0\x63\0\x30\0\x30\0\0\0\b\0g\0r\0i\0\x64\0\0\0\n\0\0\0\xe\0#\0\x64\0\x30\0\x64\0\x30\0\x64\0\x30\0\0\0\x10\0l\0\x65\0g\0\x65\0n\0\x64\0\x62\0g\0\0\0\n\0\0\0\xe\0#\0\x32\0\x61\0\x32\0\x61\0\x32\0\x61\0\0\0\x18\0l\0\x65\0g\0\x65\0n\0\x64\0\x62\0o\0r\0\x64\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x61\0\x61\0\x61\0\x37\0\x61\0\x36\0\0\0\xe\0m\0\x61\0r\0k\0\x65\0r\0s\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x10\0m\0\x65\0s\0s\0\x61\0g\0\x65\0s\0\0\0\n\0\0\0\xe\0#\0\x45\0\x30\0\x45\0\x30\0\x45\0\x30\0\0\0\f\0m\0\x65\0t\0\x62\0o\0x\0\0\0\n\0\0\0\xe\0#\0\x35\0\x38\0\x64\0\x63\0\x30\0\x30\0\0\0\xe\0m\0\x65\0t\0t\0\x65\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x30\0\x30\0\x30\0\x30\0\0\0\n\0r\0\x65\0\x63\0t\0\x31\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x38\0\x30\0\x30\0\x30\0\0\0\n\0r\0\x65\0\x63\0t\0\x32\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x61\0\x35\0\x30\0\x30\0\0\0\n\0r\0\x65\0\x63\0t\0\x33\0\0\0\n\0\0\0\xe\0#\0\x39\0\x39\0\x36\0\x36\0\x33\0\x33\0\0\0\n\0r\0\x65\0\x63\0t\0\x34\0\0\0\n\0\0\0\xe\0#\0\x61\0\x64\0\x64\0\x38\0\x65\0\x36\0\0\0\n\0r\0\x65\0\x63\0t\0\x35\0\0\0\n\0\0\0\xe\0#\0\x38\0\x30\0\x38\0\x30\0\x38\0\x30\0\0\0\x1e\0s\0p\0\x65\0\x63\0i\0\x61\0l\0\x65\0v\0\x65\0n\0t\0\x62\0o\0x\0\0\0\n\0\0\0\xe\0#\0\x32\0\x35\0\x32\0\x65\0\x64\0\x38\0\0\0 \0s\0p\0\x65\0\x63\0i\0\x61\0l\0\x65\0v\0\x65\0n\0t\0t\0\x65\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x65\0\x61\0\x65\0\x34\0\x32\0\x37\0\0\0$\0s\0t\0\x61\0t\0s\0\x61\0n\0\x61\0l\0y\0s\0i\0s\0\x62\0k\0g\0n\0\x64\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\b\0t\0\x65\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x12\0t\0i\0m\0\x65\0g\0u\0i\0\x64\0\x65\0\0\0\n\0\0\0\xe\0#\0\x35\0\x38\0\x64\0\x63\0\x30\0\x30\0\0\0\n\0t\0i\0t\0l\0\x65\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x16\0t\0i\0t\0l\0\x65\0_\0\x66\0o\0\x63\0u\0s\0\0\0\n\0\0\0\xe\0#\0\x63\0\x63\0\x30\0\x66\0\x35\0\x30\0\0\0\x18\0t\0i\0t\0l\0\x65\0_\0h\0i\0\x64\0\x64\0\x65\0n\0\0\0\n\0\0\0\xe\0#\0\x38\0\x30\0\x38\0\x30\0\x38\0\x30\0\0\0\x14\0w\0\x61\0t\0\x65\0r\0m\0\x61\0r\0k\0s\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x30\0\x30\0\0\0\f\0x\0l\0\x61\0\x62\0\x65\0l\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x4\0x\0t\0\0\0\n\0\0\0\n\0g\0r\0\x65\0\x65\0n\0\0\0\f\0y\0l\0\x61\0\x62\0\x65\0l\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x4\0y\0t\0\0\0\n\0\0\0\xe\0#\0\x34\0\x30\0\x34\0\x30\0\x34\0\x30)
+ChannelTares=0, 0, 100, 85, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+Colors=@Variant(\0\0\0\b\0\0\0$\0\0\0\x18\0\x61\0n\0\x61\0l\0y\0s\0i\0s\0m\0\x61\0s\0k\0\0\0\n\0\0\0\xe\0#\0\x62\0\x61\0\x62\0\x61\0\x62\0\x61\0\0\0\xe\0\x61\0u\0\x63\0\x61\0r\0\x65\0\x61\0\0\0\n\0\0\0\xe\0#\0\x37\0\x33\0\x37\0\x31\0\x37\0\x30\0\0\0\x10\0\x61\0u\0\x63\0g\0u\0i\0\x64\0\x65\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x30\0\x30\0\x30\0\x30\0\0\0\x14\0\x62\0\x61\0\x63\0k\0g\0r\0o\0u\0n\0\x64\0\0\0\n\0\0\0\xe\0#\0\x32\0\x61\0\x32\0\x61\0\x32\0\x61\0\0\0\x1a\0\x62\0g\0\x65\0v\0\x65\0n\0t\0m\0\x61\0r\0k\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x16\0\x62\0g\0\x65\0v\0\x65\0n\0t\0t\0\x65\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x30\0\x30\0\x30\0\x30\0\0\0\x4\0\x62\0t\0\0\0\n\0\0\0\x12\0#\0\x66\0\x66\0\x30\0\x30\0\x30\0\x30\0\x66\0\x66\0\0\0\f\0\x63\0\x61\0n\0v\0\x61\0s\0\0\0\n\0\0\0\xe\0#\0\x32\0\x35\0\x33\0\x39\0\x34\0\x61\0\0\0\xe\0\x64\0\x65\0l\0t\0\x61\0\x62\0t\0\0\0\n\0\0\0\x12\0#\0\x31\0\x31\0\x38\0\x30\0\x66\0\x66\0\x66\0\x66\0\0\0\xe\0\x64\0\x65\0l\0t\0\x61\0\x65\0t\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x61\0\x35\0\x30\0\x30\0\0\0\x4\0\x65\0t\0\0\0\n\0\0\0\x12\0#\0\x35\0\x38\0\x64\0\x63\0\x30\0\x30\0\x66\0\x66\0\0\0\b\0g\0r\0i\0\x64\0\0\0\n\0\0\0\xe\0#\0\x64\0\x30\0\x64\0\x30\0\x64\0\x30\0\0\0\x10\0l\0\x65\0g\0\x65\0n\0\x64\0\x62\0g\0\0\0\n\0\0\0\xe\0#\0\x32\0\x61\0\x32\0\x61\0\x32\0\x61\0\0\0\x18\0l\0\x65\0g\0\x65\0n\0\x64\0\x62\0o\0r\0\x64\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x61\0\x61\0\x61\0\x37\0\x61\0\x36\0\0\0\xe\0m\0\x61\0r\0k\0\x65\0r\0s\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x10\0m\0\x65\0s\0s\0\x61\0g\0\x65\0s\0\0\0\n\0\0\0\xe\0#\0\x45\0\x30\0\x45\0\x30\0\x45\0\x30\0\0\0\f\0m\0\x65\0t\0\x62\0o\0x\0\0\0\n\0\0\0\xe\0#\0\x35\0\x38\0\x64\0\x63\0\x30\0\x30\0\0\0\xe\0m\0\x65\0t\0t\0\x65\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x30\0\x30\0\x30\0\x30\0\0\0\n\0r\0\x65\0\x63\0t\0\x31\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x38\0\x30\0\x30\0\x30\0\0\0\n\0r\0\x65\0\x63\0t\0\x32\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x61\0\x35\0\x30\0\x30\0\0\0\n\0r\0\x65\0\x63\0t\0\x33\0\0\0\n\0\0\0\xe\0#\0\x39\0\x39\0\x36\0\x36\0\x33\0\x33\0\0\0\n\0r\0\x65\0\x63\0t\0\x34\0\0\0\n\0\0\0\xe\0#\0\x61\0\x64\0\x64\0\x38\0\x65\0\x36\0\0\0\n\0r\0\x65\0\x63\0t\0\x35\0\0\0\n\0\0\0\xe\0#\0\x38\0\x30\0\x38\0\x30\0\x38\0\x30\0\0\0\x1e\0s\0p\0\x65\0\x63\0i\0\x61\0l\0\x65\0v\0\x65\0n\0t\0\x62\0o\0x\0\0\0\n\0\0\0\xe\0#\0\x32\0\x35\0\x32\0\x65\0\x64\0\x38\0\0\0 \0s\0p\0\x65\0\x63\0i\0\x61\0l\0\x65\0v\0\x65\0n\0t\0t\0\x65\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x65\0\x61\0\x65\0\x34\0\x32\0\x37\0\0\0$\0s\0t\0\x61\0t\0s\0\x61\0n\0\x61\0l\0y\0s\0i\0s\0\x62\0k\0g\0n\0\x64\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\b\0t\0\x65\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x12\0t\0i\0m\0\x65\0g\0u\0i\0\x64\0\x65\0\0\0\n\0\0\0\xe\0#\0\x35\0\x38\0\x64\0\x63\0\x30\0\x30\0\0\0\n\0t\0i\0t\0l\0\x65\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x16\0t\0i\0t\0l\0\x65\0_\0\x66\0o\0\x63\0u\0s\0\0\0\n\0\0\0\xe\0#\0\x63\0\x63\0\x30\0\x66\0\x35\0\x30\0\0\0\x18\0t\0i\0t\0l\0\x65\0_\0h\0i\0\x64\0\x64\0\x65\0n\0\0\0\n\0\0\0\xe\0#\0\x38\0\x30\0\x38\0\x30\0\x38\0\x30\0\0\0\x14\0w\0\x61\0t\0\x65\0r\0m\0\x61\0r\0k\0s\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x30\0\x30\0\0\0\f\0x\0l\0\x61\0\x62\0\x65\0l\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x4\0x\0t\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x38\0\x30\0\x30\0\x30\0\0\0\f\0y\0l\0\x61\0\x62\0\x65\0l\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\x4\0y\0t\0\0\0\n\0\0\0\x12\0#\0\x35\0\x35\0\x30\0\x30\0\x30\0\x30\0\x66\0\x66)
 DebugLogLevel=false
-Delay=500
+Delay=1000
 DeltaBTfunction=
 DeltaETfunction=
 ETBColor=#58dc00
@@ -31,10 +31,9 @@ ETBdeltaColor=#ffa500
 ETcurve=true
 ETfunction=
 ETlcd=true
-ETprojectFlag=true
+ETprojectFlag=false
 ExtraEventSamplingDelay=0
 Flavors=Acidity, Aftertaste, Clean Cup, Head, Fragrance, Sweetness, Aroma, Balance, Body
-Geometry=@ByteArray(\x1\xd9\xd0\xcb\0\x3\0\0\0\0\0\x1\0\0\0\x19\0\0\aQ\0\0\x4\xfa\0\0\0\x1\0\0\0\x19\0\0\aQ\0\0\x4\xfa\0\0\0\0\0\0\0\0\xf\0\0\0\0\x1\0\0\0\x19\0\0\aQ\0\0\x4\xfa)
 KeepON=false
 LCDColors=@Variant(\0\0\0\b\0\0\0\n\0\0\0\x4\0\x62\0t\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x30\0\x30\0\x30\0\x30\0\0\0\xe\0\x64\0\x65\0l\0t\0\x61\0\x62\0t\0\0\0\n\0\0\0\n\0\x62\0l\0\x61\0\x63\0k\0\0\0\xe\0\x64\0\x65\0l\0t\0\x61\0\x65\0t\0\0\0\n\0\0\0\n\0\x62\0l\0\x61\0\x63\0k\0\0\0\x4\0\x65\0t\0\0\0\n\0\0\0\xe\0#\0\x62\0\x33\0\x66\0\x66\0\x30\0\x30\0\0\0\f\0p\0h\0\x61\0s\0\x65\0s\0\0\0\n\0\0\0\xe\0#\0\x45\0\x36\0\x45\0\x36\0\x45\0\x36\0\0\0\xe\0r\0s\0t\0i\0m\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x32\0\x35\0\x33\0\x39\0\x34\0\x61\0\0\0\n\0s\0\x63\0\x61\0l\0\x65\0\0\0\n\0\0\0\xe\0#\0\x46\0\x38\0\x46\0\x38\0\x46\0\x38\0\0\0 \0s\0l\0o\0w\0\x63\0o\0o\0l\0i\0n\0g\0t\0i\0m\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x32\0\x35\0\x33\0\x39\0\x34\0\x61\0\0\0\x4\0s\0v\0\0\0\n\0\0\0\n\0\x62\0l\0\x61\0\x63\0k\0\0\0\n\0t\0i\0m\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x32\0\x35\0\x33\0\x39\0\x34\0\x61)
 LEDColors=@Variant(\0\0\0\b\0\0\0\n\0\0\0\x4\0\x62\0t\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\xe\0\x64\0\x65\0l\0t\0\x61\0\x62\0t\0\0\0\n\0\0\0\n\0w\0h\0i\0t\0\x65\0\0\0\xe\0\x64\0\x65\0l\0t\0\x61\0\x65\0t\0\0\0\n\0\0\0\n\0w\0h\0i\0t\0\x65\0\0\0\x4\0\x65\0t\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66\0\0\0\f\0p\0h\0\x61\0s\0\x65\0s\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x30\0\x30\0\x30\0\x30\0\0\0\xe\0r\0s\0t\0i\0m\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x31\0\x38\0\x37\0\x61\0\x62\0\x33\0\0\0\n\0s\0\x63\0\x61\0l\0\x65\0\0\0\n\0\0\0\xe\0#\0\x31\0\x38\0\x37\0\x41\0\x42\0\x33\0\0\0 \0s\0l\0o\0w\0\x63\0o\0o\0l\0i\0n\0g\0t\0i\0m\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x43\0\x43\0\x30\0\x44\0\x35\0\x30\0\0\0\x4\0s\0v\0\0\0\n\0\0\0\f\0y\0\x65\0l\0l\0o\0w\0\0\0\n\0t\0i\0m\0\x65\0r\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x66\0\x66\0\x66\0\x66)
@@ -44,9 +43,8 @@ LargeLCDs=false
 LargePIDLCDs=false
 LargePhasesLCDs=false
 LargeScaleLCDs=false
-MainWindowState=@ByteArray(\0\0\0\xff\0\0\0\0\xfd\0\0\0\x1\0\0\0\0\0\0\0\x82\0\0\x4\xcc\xfc\x2\0\0\0\x1\xfb\0\0\0\x14\0s\0l\0i\0\x64\0\x65\0r\0\x44\0o\0\x63\0k\0\0\0\0\x16\0\0\x4\xcc\0\0\0\x13\0\xff\xff\xff\0\0\aQ\0\0\x4\xcc\0\0\0\x4\0\0\0\x4\0\0\0\b\0\0\0\b\xfc\0\0\0\0)
 Mode=C
-Phases=149, 173, 188, 232
+Phases=149, 156, 185, 232
 Schedule=false
 ScheduleDayFilter=true
 ScheduleMachineFilter=false
@@ -95,7 +93,7 @@ detectBackgroundEventTime=20
 dpi=100
 dropDuplicates=false
 dropDuplicatesLimit=0.17
-dropSpikes=false
+dropSpikes=true
 drumspeed_setup=
 externaloutprogram=out.py
 externaloutprogramFlag=false
@@ -108,16 +106,16 @@ fmt_data_RoR=false
 fmt_data_curve=0
 foregroundShowFullflag=true
 interpolateDropsflag=true
-keyboardmoveflag=0
+keyboardmoveflag=1
 lastLoadedBackground=
 lastLoadedProfile=
-last_batchsize=120
+last_batchsize=232
 logofilename=
 logoimgalpha=2
 logoimgflag=false
-mainScreenHeight=2160
-mainScreenPixelRatio=1
-mainScreenWidth=3840
+mainScreenHeight=1067
+mainScreenPixelRatio=1.5
+mainScreenWidth=1707
 maxLimit=700
 minLimit=0
 minmaxLimits=false
@@ -133,11 +131,11 @@ phasesfromBackgroundflag=false
 plotcurvecolor=black, black, black, black, black, black, black, black, black
 plotcurves=, , , , , , , , 
 polyfitRoRcalc=false
-profilepath=/home/dan/git_misc/coffee_roasting/cubean_esp32/artisan_config/
+profilepath=C:/Users/dange/SynologyDrive/hobby_and_projects/coffee/
 projectDeltaFlag=false
 projectionmode=0
 ramp_lookahead=0
-readingslcdsflags=0, 1, 1
+readingslcdsflags=1, 1, 1
 recentRoasts=@Invalid()
 replayDropType=0
 replayType=0
@@ -147,13 +145,13 @@ roastersize_setup=0
 roastertype_setup=
 roastpropertiesAutoOpenDropFlag=0
 roastpropertiesAutoOpenFlag=0
-roastpropertiesflag=1
+roastpropertiesflag=0
 scale_factor=1
 scheduled_items=@Invalid()
 screens=1
 segmentdeltathreshold=0.6
 segmentsamplesthreshold=3
-settingspath=/home/dan/git_misc/coffee_roasting/cubean_esp32/artisan_config/cubean_custom.aset
+settingspath=C:/Users/dange/SynologyDrive/hobby_and_projects/coffee/cubean_custom_dan-3.aset
 simulatorpath=None
 specialeventplayback=true, true, true, true
 specialeventplaybackaid=true, true, true, true
@@ -162,10 +160,10 @@ standard_bean_labels=true
 step100temp=@Invalid()
 swapETBT=false
 swaplcds=false
-timestamp=2026-12-06T10:19:11
+timestamp=2026-12-11T08:55:49
 titleshowalways=false
 transMappingMode=0
-watermarks=false
+watermarks=true
 wheelpath=
 
 [Alarms]
@@ -283,21 +281,21 @@ lockmax=false
 locktimex=false
 locktimex_end=780
 locktimex_start=-30
-resetmaxtime=780
+resetmaxtime=1200
 temp_grid=false
 time_grid=false
-xmax=780
+xmax=1200
 xmin=-30
 ymax=220
-ymin=100
+ymin=0
 zmax=25
 zmin=0
 
 [Batch]
 batchcounter=-1
 batchprefix=
-batchsequence=1
-lastroastepoch=1796484292
+batchsequence=2
+lastroastepoch=1796970057
 neverUpdateBatchCounter=false
 
 [CurveStyles]
@@ -355,12 +353,12 @@ extradrawstyles1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0\x64\0\x65\0\x66\0
 extradrawstyles2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0\x64\0\x65\0\x66\0\x61\0u\0l\0t)
 extralinestyles1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x2\0-)
 extralinestyles2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x2\0-)
-extralinewidths1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x1)
-extralinewidths2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x1)
+extralinewidths1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x6?\xf0\0\0\0\0\0\0)
+extralinewidths2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x6?\xf0\0\0\0\0\0\0)
 extramarkers1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\b\0N\0o\0n\0\x65)
 extramarkers2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\b\0N\0o\0n\0\x65)
-extramarkersizes1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x6)
-extramarkersizes2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x6)
+extramarkersizes1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x6@\x18\0\0\0\0\0\0)
+extramarkersizes2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x6@\x18\0\0\0\0\0\0)
 
 [DefaultButtons]
 buttonactions=0, 0, 0, 0, 0, 0, 0, 0
@@ -479,17 +477,17 @@ extrastopbits=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x1)
 extratimeout=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x6?\xe0\0\0\0\0\0\0)
 
 [ExtraDev]
-devicetablecolumnwidths=230, 100, 100, 100, 100, 100, 100, 49, 49, 60, 60, 85, 85, 73, 73
-extraCurveVisibility1=true, true, true, true, true, true, true, true, true, true
-extraCurveVisibility2=true, true, true, true, true, true, true, true, true, true
+devicetablecolumnwidths=230, 100, 100, 100, 100, 100, 100, 48, 48, 59, 59, 64, 64, 72, 72
+extraCurveVisibility1=false, true, true, true, true, true, true, true, true, true
+extraCurveVisibility2=false, true, true, true, true, true, true, true, true, true
 extraDelta1=false, false, false, false, false, false, false, false, false, false
 extraDelta2=false, false, false, false, false, false, false, false, false, false
 extraFill1=0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 extraFill2=0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 extraLCDvisibility1=true, false, false, false, false, false, false, false, false, false
 extraLCDvisibility2=true, false, false, false, false, false, false, false, false, false
-extradevicecolor1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x30\0\x30\0\x30\0\x30)
-extradevicecolor2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x30\0\x30\0\x30\0\x30)
+extradevicecolor1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x12\0#\0\x61\0\x61\0\x35\0\x35\0\x66\0\x66\0\x66\0\x66)
+extradevicecolor2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x12\0#\0\x66\0\x66\0\x61\0\x61\0\x30\0\x30\0\x66\0\x66)
 extradevices=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x1c)
 extramathexpression1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\0)
 extramathexpression2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\0)
@@ -853,12 +851,12 @@ svupperlimit=0
 [Quantifiers]
 clusterEventsFlag=false
 eventquantifierSV=0, 0, 0, 0
-eventquantifieraction=0, 0, 0, 0
-quantifieractive=0, 0, 0, 0
-quantifiercoarse=0, 0, 0, 0
+eventquantifieraction=1, 0, 0, 1
+quantifieractive=1, 0, 0, 1
+quantifiercoarse=2, 0, 0, 2
 quantifiermax=100, 100, 100, 100
 quantifiermin=0, 0, 0, 0
-quantifiersource=0, 0, 0, 0
+quantifiersource=3, 0, 0, 2
 
 [RoC]
 DeltaBT=true
@@ -871,7 +869,7 @@ LCDdecimalplaces=1
 deltaETfilter=7
 deltafilter=7
 percent_decimals=1
-statisticsmode=2
+statisticsmode=0
 swapdeltalcds=false
 
 [RoRlimits]
@@ -929,7 +927,7 @@ two_bucket_mode=false
 [SerialPort]
 baudrate=115200
 bytesize=8
-comport=/dev/ttyACM0
+comport=COM7
 parity=N
 stopbits=1
 timeout=0.8
@@ -964,11 +962,11 @@ patheffects=1
 
 [System]
 artisan_build=0
-artisan_os=Linux
-artisan_os_arch=x86_64
-artisan_os_version=glibc 2.43
+artisan_os=Windows
+artisan_os_arch=AMD64
+artisan_os_version=11
 artisan_revision=b03f31b
-artisan_signature=42ad4051efb20ff51c866660a11a18ba5b13aa3f2ee546917a86e4f3d543c9934a8d8f187b9d45ef381de70e20d5a559ae34839eabfe60530992f3b1a2de2409
+artisan_signature=95f65f0fe0cfc0953e027175f84633530f4741753d98d4b4534e6d563d72dc91dec6346a9f59891a2794a60670cb01982a248a37f04b68e5249808d99e9d7609
 artisan_version=5.0.0
 
 [Tare]
@@ -987,7 +985,7 @@ densityweight=g
 roasted_defects_mode=true
 volume=l
 volumeCalcUnit=0
-weight=Kg
+weight=g
 
 [WebLCDs]
 active=false
@@ -1026,7 +1024,7 @@ request_timeout=0.5
 
 [XT]
 color=#008000
-color2=#404040
+color2=#550000ff
 index=-1
 index2=0
 
@@ -1060,7 +1058,7 @@ units=1
 
 [events]
 EvalueColor=#a52a2a, #215fe5, #1aa39f, #3fb936
-EvalueMarker=o, s, *, D
+EvalueMarker=None, None, None, None
 EvalueMarkerSize=5, 5, 5, 5
 EvalueTextColor=#ffffff, #ffffff, #ffffff, #ffffff
 Evaluealpha=0.8, 0.8, 0.8, 0.8
@@ -1068,22 +1066,23 @@ Evaluelinethickness=2, 2, 2, 2
 annotationsflag=1
 autoCharge=true
 autoChargeMode=0
-autoDrop=true
+autoDrop=false
 autoDropMode=0
 chargeTimer=false
 chargeTimerPeriod=0
 clampEvents=false
 default_etypes_set=0, 0, 0, 0, 0
-eventsGraphflag=2
+etypes=Fan, , , Heat, 
+eventsGraphflag=4
 eventsbuttonflag=0
 eventslabelschars=6
 eventsshowflag=1
 markTP=true
-minieventsflags=0, 0, 0
+minieventsflags=1, 0, 0
 overlappct=100
 renderEventsDescr=false
-showEtypes=true, false, true, true, true
-showeventsonbt=false
+showEtypes=true, false, false, true, false
+showeventsonbt=true
 specialeventannotations=, , , 
 specialeventannovisibilities=0, 0, 0, 0
 

@@ -35,8 +35,8 @@ enum class Mode
 //   SerialPort: QEMU build; the emulated UART is bound to a serial chardev and
 //               no pin mapping is performed.
 //   Mock:       no hardware at all; a FreeRTOS task synthesises roaster status
-//               frames so the BLE/HiBean path can be exercised without the
-//               roaster UART (see CONFIG_CUBEAN_BLE_DUMMY_SOURCE).
+//               frames so the BLE/HiBean and USB-Serial/Artisan paths can be
+//               exercised without the roaster UART (see CONFIG_CUBEAN_ROASTSIM_ENABLE).
 enum class Transport
 {
     Pins,
