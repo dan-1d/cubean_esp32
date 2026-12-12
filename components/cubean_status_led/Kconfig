@@ -18,10 +18,19 @@ menu "Cubean status LED (WS2812)"
         int "WS2812 data GPIO"
         depends on CUBEAN_STATUS_LED_ENABLE
         range 0 48
+        default 21 if CUBEAN_BOARD_S3_ZERO
+        default 48 if CUBEAN_DEVKITC1_V10
+        default 38 if CUBEAN_BOARD_S3_DEVKITC1
         default 21
         help
-            GPIO connected to the WS2812 data input. The ESP32-S3 Zero uses
-            GPIO21 for its onboard RGB LED.
+            GPIO connected to the on-board WS2812 data input. Both supported
+            boards use a single WS2812 pixel:
+
+              ESP32-S3-Zero        GPIO21
+              ESP32-S3-DevKitC-1   GPIO38 (v1.1; early v1.0 boards GPIO48)
+
+            Override this for a custom board or a different DevKitC-1
+            revision.
 
     config CUBEAN_STATUS_LED_PERIOD_MS
         int "Flash period (ms)"

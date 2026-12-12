@@ -135,8 +135,9 @@ capture identifies a native range/family byte.
 
 If the roaster is already in the upper part of the temperature range when the
 firmware boots, the automatic continuity selection still starts on the LOW curve
-and can report ~8 °C for a roaster above ~80 °C. The ESP32-S3-Zero BOOT/"B" button
-(GPIO0, active low) is used as a manual override:
+and can report ~8 °C for a roaster above ~80 °C. The board's BOOT/"B" button
+(GPIO0 on both the ESP32-S3-Zero and the ESP32-S3-DevKitC-1, active low) is used
+as a manual override:
 
 | Press | Forced curve |
 |---|---|
@@ -152,8 +153,42 @@ setting is not persisted: a reboot returns to automatic selection. Holding BOOT
 while resetting still enters the ROM download mode, as on any ESP32-S3 board.
 
 
-## Supported Microcontrollers
-- ESP32S3
+## Supported Boards
+- ESP32-S3 (all boards below are ESP32-S3)
+
+| Board | `BOARD=` | Status LED | Curve button | Roaster UART |
+| --- | --- | --- | --- | --- |
+| Waveshare ESP32-S3-Zero | `s3-zero` (default) | WS2812 on GPIO21 | BOOT on GPIO0 | UART0 GPIO43/44 |
+| ESP32-S3-DevKitC-1 **v1.1** | `s3-devkitc1` | WS2812 on GPIO38 | BOOT on GPIO0 | UART0 GPIO43/44 |
+| ESP32-S3-DevKitC-1 **v1.0** | `s3-devkitc1-v10` | WS2812 on GPIO48 | BOOT on GPIO0 | UART0 GPIO43/44 |
+
+> The DevKitC-1 revision is printed on the board (and differs only in the RGB
+> LED GPIO: v1.1 = GPIO38, v1.0 = GPIO48). If you pick the wrong preset the
+> board boots normally but the status LED stays dark. You can also switch it
+> under *Cubean board* → *ESP32-S3-DevKitC-1 revision* in menuconfig.
+
+All boards use the same ESP32-S3 target and the native USB-Serial/JTAG host
+link (GPIO19/20). The board preset only supplies pin defaults; every pin can be
+overridden in `make menuconfig-roastersim` → *Cubean board* / *Cubean status
+LED* / *Cubean curve button* / *Cubean UART interface*.
+
+```bash
+make build-roastersim BOARD=s3-devkitc1       # simulated-roaster firmware
+make build-production BOARD=s3-devkitc1       # real-roaster production firmware
+make menuconfig-roastersim BOARD=s3-devkitc1
+```
+
+Each board gets its own build tree (`build/` for `s3-zero`, `build-s3-devkitc1/`
+otherwise) and sdkconfig (`sdkconfig` / `sdkconfig.s3-devkitc1`), so switching
+boards never reuses another board's pin configuration.
+
+> **DevKitC-1 wiring note.** The on-board USB-to-UART bridge is wired to
+> GPIO43/44. It can share the roaster RX line (the 1K/2K divider still works),
+> but its idle-high TX output fights a panel tap driven onto GPIO44. If you keep
+> the bridge connected, move the roaster/panel RX pins in *Cubean UART
+> interface* (e.g. `CONFIG_CUBEAN_UART_TX_GPIO` / `PANEL_RX_GPIO`) to free pins
+> - avoid 0/3/45/46 (strapping), 19/20 (native USB), 26-37 (flash/PSRAM on
+> WROOM modules). The native USB-Serial/JTAG port stays the TC4/Artisan link.
 
 # Bluetooth Design
 
@@ -338,7 +373,7 @@ The firmware is built with the ESP-IDF CMake build system (see the ESP-IDF "Get 
 - `CMakeLists.txt` — project definition; the order `cmake_minimum_required()` → `include($ENV{IDF_PATH}/tools/cmake/project.cmake)` → `project(cubean_esp32)` is required by ESP-IDF.
 - `main/CMakeLists.txt` — `idf_component_register(...)` for the `main` component.
 - `main/main.cpp` — application entry point (`app_main`).
-- `sdkconfig.defaults` — shared project configuration; pins `CONFIG_IDF_TARGET="esp32s3"` so no explicit target selection is needed. `sdkconfig.roastsim.defaults` adds the simulated-roaster overlay used by `make build-roastersim`.
+- `sdkconfig.defaults` — shared project configuration; pins `CONFIG_IDF_TARGET="esp32s3"` so no explicit target selection is needed. `sdkconfig.board-<board>.defaults` selects the physical board (per-board pin defaults); `sdkconfig.roastsim.defaults` adds the simulated-roaster overlay used by `make build-roastersim`. The Makefile composes them in that order for every build flavor.
 - `components/<name>/` — additional ESP-IDF components (UART link to HW Control, BLE stream, TC4/HiBean bridge, PID control, MQTT bridge, ...). They are discovered automatically and pulled into `main` via `PRIV_REQUIRES`.
 - `sdkconfig` and `build/` — generated, not committed.
 - `.clang-format` — code style used by `make fmt` (ESP-IDF C style: 4-space indent, braces on their own line, 120 columns).
@@ -360,7 +395,7 @@ Build steps from the ESP-IDF guide and their containerised equivalents:
 | `idf.py -p PORT flash monitor` | `make flash-monitor-roastersim` |
 | `idf.py size` | `make size` |
 
-`make build-roastersim` calls `idf.py build`, which drives CMake + Ninja in `build/`. To drive CMake directly, `make configure-roastersim` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3 -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.roastsim.defaults"`) and `make compile-roastersim` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
+`make build-roastersim` calls `idf.py build`, which drives CMake + Ninja in `build/` (`build-s3-devkitc1/` for `BOARD=s3-devkitc1`). To drive CMake directly, `make configure-roastersim` (`cmake -B build -G Ninja -DIDF_TARGET=esp32s3 -DSDKCONFIG=sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board-s3-zero.defaults;sdkconfig.roastsim.defaults"`) and `make compile-roastersim` (`cmake --build build`) are also provided; `idf.py` remains the preferred entry point because it also manages `sdkconfig` and target selection.
 
 
 ## Running in QEMU

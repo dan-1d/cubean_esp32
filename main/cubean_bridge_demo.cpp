@@ -80,7 +80,24 @@ extern "C" void cubean_bridge_demo_start(void)
     // profiles hold at their target so the published temperature never jumps.
     uart_config.mock_loop = (uart_config.mock_scenario == cubean::MockScenario::LegacyRamp);
 #else
+    // Hardware roaster link: use the configured UART pins/ports (the Cubean
+    // board preset supplies the defaults; every value stays overridable).
+    // Both supported boards use UART0 on GPIO43/44 with the panel tap on
+    // GPIO44/UART1, but the pins are configurable for custom wiring.
     uart_config.transport = cubean::Transport::Pins;
+    uart_config.tx_gpio = CONFIG_CUBEAN_UART_TX_GPIO;
+    uart_config.rx_gpio = CONFIG_CUBEAN_UART_RX_GPIO;
+    uart_config.serial_port = CONFIG_CUBEAN_UART_PORT;
+    uart_config.baud_rate = CONFIG_CUBEAN_UART_BAUD_RATE;
+#if defined(CONFIG_CUBEAN_UART_MODE_MONITOR)
+    uart_config.panel_rx_gpio = CONFIG_CUBEAN_UART_PANEL_RX_GPIO;
+    uart_config.panel_serial_port = CONFIG_CUBEAN_UART_PANEL_PORT;
+    ESP_LOGI(TAG, "roaster UART%d RX=GPIO%d (monitor-only), panel UART%d RX=GPIO%d", uart_config.serial_port,
+             uart_config.tx_gpio, uart_config.panel_serial_port, uart_config.panel_rx_gpio);
+#else
+    ESP_LOGI(TAG, "roaster UART%d TX=GPIO%d RX=GPIO%d", uart_config.serial_port, uart_config.tx_gpio,
+             uart_config.rx_gpio);
+#endif
 #endif
 
     g_uart = cubean::CubeanUartInterface::create(uart_config);

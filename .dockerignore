@@ -10,6 +10,10 @@ sdkconfig.qemu
 sdkconfig.qemu.old
 sdkconfig.production
 sdkconfig.production.old
+build-s3-*
+build-production-s3-*
+sdkconfig.s3-*
+sdkconfig.production.s3-*
 sdkconfig.usb-serial
 sdkconfig.usb-serial.old
 dependencies.lock

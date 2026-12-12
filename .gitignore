@@ -25,5 +25,11 @@ build-production/
 sdkconfig.production
 sdkconfig.production.old
 
+# Per-board build trees / generated config (BOARD=s3-devkitc1, ...)
+build-s3-*/
+build-production-s3-*/
+sdkconfig.s3-*
+sdkconfig.production.s3-*
+
 # Private Artisan Logs
 artisan_config/logs

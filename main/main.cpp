@@ -32,7 +32,8 @@ const char *TAG = "cubean";
 /* app_main() is called from C code in esp_system, so it needs C linkage. */
 extern "C" void app_main(void)
 {
-    ESP_LOGI(TAG, "Cubean ESP32 roaster controller starting (target %s)", CONFIG_IDF_TARGET);
+    ESP_LOGI(TAG, "Cubean ESP32 roaster controller starting (board %s, target %s)", CONFIG_CUBEAN_BOARD_NAME,
+             CONFIG_IDF_TARGET);
 
     // Bring the status LED up first so the steady purple boot state is
     // visible before any transport or roaster link starts.

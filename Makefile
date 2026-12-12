@@ -7,6 +7,7 @@
 #
 # Override variables on the command line, e.g.
 #   make build-roastersim IDF_VERSION=v6.1.1 TARGET=esp32s3 PORT=/dev/ttyACM0
+#   make build-roastersim BOARD=s3-devkitc1
 #
 # Toolchain/flasher versions live in .env so `make` and `docker compose` agree
 # (compose reads it directly; the Makefile includes it here). Command-line
@@ -16,6 +17,14 @@
 IDF_VERSION ?= v6.1.1
 PORT        ?= /dev/ttyACM0
 TARGET      ?= esp32s3
+# Board preset (sdkconfig.board-<board>.defaults). s3-zero is the Waveshare
+# ESP32-S3-Zero, s3-devkitc1 the Espressif ESP32-S3-DevKitC-1 v1.1 (RGB LED on
+# GPIO38) and s3-devkitc1-v10 the initial v1.0 revision (RGB LED on GPIO48). The
+# preset only selects per-board pin defaults for the status LED, curve button
+# and roaster UART; every pin stays overridable in menuconfig. Each board gets
+# its own build tree and sdkconfig (below) so switching BOARD cannot reuse stale
+# pins.
+BOARD       ?= s3-zero
 COMPOSE     ?= docker compose
 ARGS        ?=
 
@@ -48,13 +57,16 @@ export IDF_VERSION ESPTOOL_VERSION ESP_IDF_MONITOR_VERSION
 export HOST_UID HOST_GID
 
 # Build tree / sdkconfig the flash and monitor services operate on. The
-# production targets override this; build/ stays the default simulated-roaster tree.
-BUILD_DIR    ?= build
+# production targets override this; build/ stays the default simulated-roaster
+# tree for BOARD=s3-zero. Other boards get their own tree/sdkconfig.
+BUILD_DIR    ?= $(if $(filter s3-zero,$(BOARD)),build,build-$(BOARD))
 
-# Simulated-roaster build (the default build/ tree): the shared project defaults
-# plus the roast-simulator overlay (synthetic roaster, no UART). ESP-IDF only
-# auto-loads sdkconfig.defaults, so the overlay must be named explicitly.
-ROASTSIM_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.roastsim.defaults
+# Simulated-roaster build (the default build/ tree): the shared project defaults,
+# the board preset and the roast-simulator overlay (synthetic roaster, no UART).
+# ESP-IDF only auto-loads sdkconfig.defaults, so the overlays must be named
+# explicitly.
+ROASTSIM_SDKCONFIG         ?= $(if $(filter s3-zero,$(BOARD)),sdkconfig,sdkconfig.$(BOARD))
+ROASTSIM_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.board-$(BOARD).defaults;sdkconfig.roastsim.defaults
 
 # Forward the port (compose maps ${PORT}), the device gid, the host user and the
 # engine choice to the flash service.
@@ -81,9 +93,9 @@ QEMU_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.qemu.defaults
 # monitor-only mode forwarded to BLE (HiBean) + USB-Serial (Artisan), console
 # off, no roast simulator. Its own build tree keeps build/ (roastsim) and
 # build-qemu/ untouched.
-PROD_BUILD      ?= build-production
-PROD_SDKCONFIG  ?= sdkconfig.production
-PROD_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.production.defaults
+PROD_BUILD      ?= $(if $(filter s3-zero,$(BOARD)),build-production,build-production-$(BOARD))
+PROD_SDKCONFIG  ?= $(if $(filter s3-zero,$(BOARD)),sdkconfig.production,sdkconfig.production.$(BOARD))
+PROD_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.board-$(BOARD).defaults;sdkconfig.production.defaults
 
 .PHONY: help image shell idf set-target configure-roastersim compile-roastersim build-roastersim menuconfig-roastersim \
         flash-roastersim monitor-roastersim flash-monitor-roastersim erase size clean fullclean fmt lint check-port test-pid test-tc4 test-temperature-decode test-mock-roaster test-led \
@@ -105,17 +117,22 @@ idf: ## run an arbitrary idf.py command: make idf ARGS="--version"
 	$(COMPOSE) run --rm idf idf.py $(ARGS)
 
 set-target: ## select the chip target and regenerate sdkconfig (default esp32s3)
-	$(COMPOSE) run --rm idf idf.py -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" set-target $(TARGET)
+	$(COMPOSE) run --rm idf idf.py -B $(BUILD_DIR) \
+	  -D SDKCONFIG=$(ROASTSIM_SDKCONFIG) \
+	  -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" set-target $(TARGET)
 
-configure-roastersim: ## configure the simulated-roaster CMake build tree (cmake -B build -G Ninja)
-	$(COMPOSE) run --rm idf cmake -B build -G Ninja -DIDF_TARGET=$(TARGET) \
+configure-roastersim: ## configure the simulated-roaster CMake build tree (cmake -B $(BUILD_DIR) -G Ninja)
+	$(COMPOSE) run --rm idf cmake -B $(BUILD_DIR) -G Ninja -DIDF_TARGET=$(TARGET) \
+	  -DSDKCONFIG=$(ROASTSIM_SDKCONFIG) \
 	  -DSDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)"
 
-compile-roastersim: ## compile the simulated-roaster CMake build tree (cmake --build build)
-	$(COMPOSE) run --rm idf cmake --build build
+compile-roastersim: ## compile the simulated-roaster CMake build tree (cmake --build $(BUILD_DIR))
+	$(COMPOSE) run --rm idf cmake --build $(BUILD_DIR)
 
 build-roastersim: ## configure and build the simulated-roaster firmware (idf.py build)
-	$(COMPOSE) run --rm idf idf.py -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" build
+	$(COMPOSE) run --rm idf idf.py -B $(BUILD_DIR) \
+	  -D SDKCONFIG=$(ROASTSIM_SDKCONFIG) \
+	  -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" build
 
 configure-qemu: ## configure the separate QEMU build tree and sdkconfig
 	$(COMPOSE) run --rm idf cmake -B $(QEMU_BUILD) -G Ninja \
@@ -196,12 +213,15 @@ flash-production: check-port build-production ## build + flash the production fi
 	  --before=default-reset --after=hard-reset write-flash @flash_args
 
 menuconfig-roastersim: ## open the interactive project configuration for the simulated roaster
-	$(COMPOSE) run --rm idf idf.py -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" menuconfig
+	$(COMPOSE) run --rm idf idf.py -B $(BUILD_DIR) \
+	  -D SDKCONFIG=$(ROASTSIM_SDKCONFIG) \
+	  -D SDKCONFIG_DEFAULTS="$(ROASTSIM_SDKCONFIG_DEFAULTS)" menuconfig
 
 check-port: ## internal: verify the serial/JTAG device and the device engine
 	@test -e "$(PORT)" || { \
 	  echo "error: $(PORT) not found."; \
-	  echo "       plug in the ESP32-S3 (USB-serial/JTAG) and check 'ls /dev/ttyACM*', or pass PORT=/dev/ttyUSB0"; \
+	  echo "       plug in the ESP32-S3 and check 'ls /dev/ttyACM*' (native USB-Serial/JTAG)"; \
+	  echo "       or 'ls /dev/ttyUSB*' (DevKitC-1 USB-to-UART bridge), or pass PORT=..."; \
 	  exit 1; }
 	@docker context inspect $(DEVICE_CONTEXT) >/dev/null 2>&1 || { \
 	  echo "error: docker context '$(DEVICE_CONTEXT)' does not exist."; \
@@ -233,13 +253,13 @@ erase: check-port ## erase the whole flash
 	$(RUN_FLASH) $(ESPTOOL) erase-flash
 
 size: ## print the firmware size report for the last build
-	$(COMPOSE) run --rm idf idf.py size
+	$(COMPOSE) run --rm idf idf.py -B $(BUILD_DIR) size
 
 clean: ## remove build output
-	$(COMPOSE) run --rm idf idf.py clean
+	$(COMPOSE) run --rm idf idf.py -B $(BUILD_DIR) clean
 
 fullclean: ## remove build output and sdkconfig
-	$(COMPOSE) run --rm idf idf.py fullclean
+	$(COMPOSE) run --rm idf idf.py -B $(BUILD_DIR) -D SDKCONFIG=$(ROASTSIM_SDKCONFIG) fullclean
 
 fmt: ## clang-format all C/C++ sources under main/ and components/
 	$(COMPOSE) run --rm idf bash -lc '\
@@ -250,8 +270,9 @@ fmt: ## clang-format all C/C++ sources under main/ and components/
 
 lint: ## run clang-tidy over the project (requires a build)
 	$(COMPOSE) run --rm idf bash -lc '\
-	  [ -f build/compile_commands.json ] || idf.py build >/dev/null && \
-	  idf.py clang-check'
+	  [ -f $(BUILD_DIR)/compile_commands.json ] || \
+	    idf.py -B $(BUILD_DIR) -D SDKCONFIG=$(ROASTSIM_SDKCONFIG) build >/dev/null && \
+	  idf.py -B $(BUILD_DIR) clang-check'
 
 test-pid: ## build and run the cubean_pid host unit tests (no device needed)
 	$(COMPOSE) run --rm idf bash -lc 'g++ -std=c++17 -Wall -Wextra \

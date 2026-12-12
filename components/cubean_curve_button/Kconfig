@@ -4,9 +4,10 @@ menu "Cubean curve button"
         bool "Enable the temperature-curve button"
         default y
         help
-            Polls the ESP32-S3-Zero BOOT/"B" button (GPIO0, active low) and
-            toggles the temperature decode curve between HIGH (upper range) and
-            LOW (lower range). Use it when the roaster is already hot at boot:
+            Polls the board's BOOT/"B" button (GPIO0, active low) and toggles
+            the temperature decode curve between HIGH (upper range) and LOW
+            (lower range). Both the ESP32-S3-Zero and the ESP32-S3-DevKitC-1
+            wire their BOOT button to GPIO0. Use it when the roaster is already hot at boot:
             the automatic continuity selection assumes LOW on the first sample
             and would otherwise report ~8 C for a roaster above ~80 C.
 
@@ -17,8 +18,9 @@ menu "Cubean curve button"
         default 0
         help
             GPIO connected to the active-low curve button. The ESP32-S3-Zero
-            BOOT/"B" button is GPIO0 (it is also the download-mode strap, which
-            only matters while resetting with the button held).
+            BOOT/"B" button and the ESP32-S3-DevKitC-1 BOOT button are both
+            GPIO0 (it is also the download-mode strap, which only matters while
+            resetting with the button held).
 
     config CUBEAN_CURVE_BUTTON_POLL_MS
         int "Button poll period (ms)"

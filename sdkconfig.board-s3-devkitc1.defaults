@@ -1,0 +1,20 @@
+# Board preset: Espressif ESP32-S3-DevKitC-1.
+#
+# Combine with the shared project defaults and a build flavor, e.g.
+#   SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board-s3-devkitc1.defaults;sdkconfig.production.defaults"
+# or via the Makefile, which appends this file automatically:
+#   make build-roastersim BOARD=s3-devkitc1
+#   make build-production BOARD=s3-devkitc1
+#
+# Board notes:
+# - This preset is the v1.1 revision: WS2812 RGB LED on GPIO38. Initial v1.0
+#   boards drive the LED from GPIO48 - use BOARD=s3-devkitc1-v10 (or select the
+#   v1.0 revision in the Cubean board menu) instead.
+# - BOOT button on GPIO0 (same active-low curve-button default as the Zero).
+# - UART0 is on GPIO43/44 like every ESP32-S3, but the on-board USB-to-UART
+#   bridge also sits on those pins. If the bridge stays connected, move the
+#   roaster link with CONFIG_CUBEAN_UART_TX_GPIO / RX_GPIO / PANEL_RX_GPIO.
+# - The native USB-Serial/JTAG port (GPIO19/20) remains the TC4 host link.
+CONFIG_CUBEAN_BOARD_S3_DEVKITC1=y
+# CONFIG_CUBEAN_BOARD_S3_ZERO is not set
+# CONFIG_CUBEAN_BOARD_CUSTOM is not set
