@@ -8,8 +8,8 @@
 #
 # The on-device roast simulator selects Transport::Mock in
 # main/cubean_bridge_demo.cpp: it synthesises the roaster status frames and the
-# factory-panel control frames, so the roaster UART0 (GPIO43/44) is never
-# touched. The synthetic data feeds every enabled host transport (BLE and/or
+# factory-panel control frames, so the roaster UART0 (GPIO44 RX / GPIO43 TX) is
+# never touched. The synthetic data feeds every enabled host transport (BLE and/or
 # direct USB-Serial), so a scanner / HiBean / Artisan can discover and read the
 # device without the roaster connected. The production build leaves this off
 # (see sdkconfig.production.defaults) to read the real roaster UART.

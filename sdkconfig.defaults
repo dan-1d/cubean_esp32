@@ -5,10 +5,11 @@
 # `make set-target TARGET=esp32s3` regenerates sdkconfig from these defaults.
 CONFIG_IDF_TARGET="esp32s3"
 
-# Operate as a passive tap on the factory control panel by default: both roaster
-# UART lines are inputs and the ESP32 never drives the roaster UART. Select full
-# control in `make menuconfig` -> Cubean UART interface -> Operating mode. The
-# roaster link uses UART0 (GPIO43 TX / GPIO44 RX).
+# Operate as a passive tap on the factory control panel by default: both UART
+# lines are inputs and the ESP32 never drives the roaster/panel buses. Select
+# full control in `make menuconfig` -> Cubean UART interface -> Operating mode.
+# GPIO44 always receives the roaster's Tx stream (UART0 RX); GPIO43 is the panel
+# Tx tap (UART1 RX) in monitor-only mode and the roaster TX line in full control.
 CONFIG_CUBEAN_UART_MODE_MONITOR=y
 
 # Bluetooth LE (NimBLE host) powers the Nordic UART Service used by HiBean /

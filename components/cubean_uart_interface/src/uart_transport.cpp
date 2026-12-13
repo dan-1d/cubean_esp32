@@ -158,8 +158,9 @@ bool UartTransportBase::start(const CubeanUartConfig &config)
         return false;
     }
 
-    // Roaster channel: UART0 RX (GPIO44) plus TX (GPIO43) in full-control mode
-    // (the pin binding hook leaves TX unmapped in monitor-only mode).
+    // Roaster channel: UART0 RX (GPIO44) in both modes plus TX (GPIO43) in
+    // full-control mode (the pin binding hook leaves TX unmapped in monitor-only
+    // mode).
     if (!roaster_rx_.start(
             "cubean_uart_rx", port_, config, config.rx_buffer_size, config.tx_buffer_size,
             [this](int port) { return configure_pins(port, config_); },
@@ -171,7 +172,7 @@ bool UartTransportBase::start(const CubeanUartConfig &config)
 
     if (config.mode == Mode::MonitorOnly)
     {
-        // Panel channel: GPIO44 tapped as a second, RX-only line. No TX buffer.
+        // Panel channel: GPIO43 tapped as a second, RX-only line. No TX buffer.
         const int panel_buffer = config.panel_rx_buffer_size > 0 ? config.panel_rx_buffer_size : config.rx_buffer_size;
         if (!panel_rx_.start(
                 "cubean_uart_pnl", config.panel_serial_port, config, panel_buffer, 0,
@@ -374,11 +375,10 @@ bool HardwareUartInterface::configure_pins(int port, const CubeanUartConfig &con
 {
     if (config.mode == Mode::MonitorOnly)
     {
-        // Monitor-only: the roaster channel is UART0 RX-only. The roaster's Tx
-        // line lands on GPIO43 (the pin that is UART0 TX in full control), while
-        // GPIO44 is used by the panel channel. UART_PIN_NO_CHANGE leaves the TX
-        // pin unassigned in the GPIO matrix.
-        return uart_set_pin(static_cast<uart_port_t>(port), UART_PIN_NO_CHANGE, config.tx_gpio, UART_PIN_NO_CHANGE,
+        // Monitor-only: the roaster channel is UART0 RX-only and always reads the
+        // roaster's Tx line on rx_gpio (GPIO44). UART_PIN_NO_CHANGE leaves the TX
+        // pin unassigned in the GPIO matrix; the panel tap runs on its own UART.
+        return uart_set_pin(static_cast<uart_port_t>(port), UART_PIN_NO_CHANGE, config.rx_gpio, UART_PIN_NO_CHANGE,
                             UART_PIN_NO_CHANGE) == ESP_OK;
     }
 
@@ -390,7 +390,8 @@ bool HardwareUartInterface::configure_pins(int port, const CubeanUartConfig &con
 bool HardwareUartInterface::configure_panel_pins(int port, const CubeanUartConfig &config)
 {
     // Panel tap is RX only: the factory panel keeps driving the line towards
-    // the HW Control, and the ESP32 only listens (UART1 RX = GPIO44).
+    // the HW Control, and the ESP32 only listens (UART1 RX = config.panel_rx_gpio,
+    // default GPIO43).
     return uart_set_pin(static_cast<uart_port_t>(port), UART_PIN_NO_CHANGE, config.panel_rx_gpio, UART_PIN_NO_CHANGE,
                         UART_PIN_NO_CHANGE) == ESP_OK;
 }

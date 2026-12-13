@@ -163,16 +163,16 @@ The panel is a separate listen-only UART. Its frame is the same 11-byte
 (`panelState`, used to select the temperature curve family). It does not read
 the other panel bytes.
 
-In **monitor-only mode** this component taps exactly that line: GPIO44 becomes the
+In **monitor-only mode** this component taps exactly that line: GPIO43 becomes the
 RX input of a second UART controller (UART1), the factory panel keeps driving the
 HW Control over its own cable, and the ESP32 decodes the tapped frames with the
 control-frame layout (`ControllerToRoasterFrame::deserialize()`), delivering them
 through `IFrameListener::on_control_frame()`. See §3.1 of
 `docs/spec_cubean_wire_protocol.md`.
 
-The roaster link itself uses the ESP32-S3 default UART0 pins: GPIO43 (TX) and
-GPIO44 (RX) in full-control mode, and GPIO43 as the UART0 RX input in
-monitor-only mode.
+The roaster link itself uses the ESP32-S3 default UART0 pins: GPIO44 is always
+the roaster RX input (`Tx` from the roaster), while GPIO43 is the roaster TX
+output in full-control mode and the panel `Tx` tap in monitor-only mode.
 
 ---
 

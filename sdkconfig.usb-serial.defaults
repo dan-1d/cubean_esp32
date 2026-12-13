@@ -1,9 +1,10 @@
 # Direct USB-Serial TC4 build defaults (Artisan over the native USB port).
 #
 # The ESP32-S3 native USB-Serial/JTAG peripheral (GPIO19/20) carries TC4 ASCII to
-# Artisan directly, and the roaster link uses UART0 (GPIO43 TX / GPIO44 RX).
-# Because both links occupy the interfaces that would otherwise host the log
-# console, the console must be disabled here.
+# Artisan directly, and the roaster link uses UART0 (GPIO44 = roaster RX, plus
+# the panel tap on GPIO43 in monitor-only mode). Because both links occupy the
+# interfaces that would otherwise host the log console, the console must be
+# disabled here.
 #
 # Combine with the project defaults:
 #   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.usb-serial.defaults" ...

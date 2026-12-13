@@ -18,12 +18,12 @@ IDF_VERSION ?= v6.1.1
 PORT        ?= /dev/ttyACM0
 TARGET      ?= esp32s3
 # Board preset (sdkconfig.board-<board>.defaults). s3-zero is the Waveshare
-# ESP32-S3-Zero, s3-devkitc1 the Espressif ESP32-S3-DevKitC-1 v1.1 (RGB LED on
-# GPIO38) and s3-devkitc1-v10 the initial v1.0 revision (RGB LED on GPIO48). The
-# preset only selects per-board pin defaults for the status LED, curve button
-# and roaster UART; every pin stays overridable in menuconfig. Each board gets
-# its own build tree and sdkconfig (below) so switching BOARD cannot reuse stale
-# pins.
+# ESP32-S3-Zero (also the module on the CuLink carrier), s3-devkitc1 the Espressif
+# ESP32-S3-DevKitC-1 v1.1 (RGB LED on GPIO38) and s3-devkitc1-v10 the initial
+# v1.0 revision (RGB LED on GPIO48). The preset only selects per-board pin
+# defaults for the status LED, curve button and roaster UART; every pin stays
+# overridable in menuconfig. Each board gets its own build tree and sdkconfig
+# (below) so switching BOARD cannot reuse stale pins.
 BOARD       ?= s3-zero
 COMPOSE     ?= docker compose
 ARGS        ?=

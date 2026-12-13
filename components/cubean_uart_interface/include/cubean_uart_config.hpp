@@ -12,15 +12,17 @@ namespace cubean
 
 // How the interface is wired to the roaster / factory control panel.
 //
-// The roaster link now uses the ESP32-S3's default UART0 pins, GPIO43 (TX) and
+// The roaster link uses the ESP32-S3's default UART0 pins, GPIO43 (TX) and
 // GPIO44 (RX), instead of the old native-USB D+/D- pins (GPIO19/20). Those two
 // pins are freed for the direct USB-Serial/JTAG link to the host computer
-// (cubean_usb_serial_stream).
+// (cubean_usb_serial_stream). GPIO44 is always the roaster's incoming data line
+// (UART0 RX); GPIO43 is the roaster TX line in full-control mode and the panel
+// Tx tap in monitor-only mode.
 //
 //   FullControl: UART0, TX = GPIO43 -> roaster HW Control Rx,
 //                       RX = GPIO44 <- roaster HW Control Tx.
 //                One full-duplex UART; send() transmits control frames.
-//   MonitorOnly: roaster RX on UART0/GPIO43, panel RX on UART1/GPIO44.
+//   MonitorOnly: roaster RX on UART0/GPIO44, panel RX on UART1/GPIO43.
 //                Two RX-only UARTs (the panel keeps talking to the HW Control
 //                over its own cable); both TX pins are left unassigned and
 //                send() always fails.
@@ -77,10 +79,10 @@ struct CubeanUartConfig
     Transport transport = Transport::Pins;
 
     // Transport::Pins (hardware): ESP32-S3 default UART0 pins (GPIO43/44).
-    //   FullControl: tx_gpio = TX (GPIO43), rx_gpio = RX (GPIO44).
-    //   MonitorOnly: the roaster channel is UART0 RX and uses tx_gpio (GPIO43)
-    //                as its RX pin (there is no TX in this mode); rx_gpio (GPIO44)
-    //                is not used by the roaster channel.
+    //   FullControl: tx_gpio = TX (GPIO43) -> roaster Rx,
+    //                rx_gpio = RX (GPIO44) <- roaster Tx.
+    //   MonitorOnly: rx_gpio = RX (GPIO44) <- roaster Tx (no TX in this mode);
+    //                tx_gpio is unused and left unassigned.
     int tx_gpio = 43;
     int rx_gpio = 44;
 
@@ -93,7 +95,7 @@ struct CubeanUartConfig
     // line. Must differ from serial_port. Ignored in Mode::FullControl.
     // The panel speaks the same protocol as the HW Control link, so baud_rate,
     // data_bits, parity and stop_bits are shared by both RX channels.
-    int panel_rx_gpio = 44;         // UART1 RX in monitor-only
+    int panel_rx_gpio = 43;         // UART1 RX in monitor-only (panel Tx tap)
     int panel_serial_port = 1;      // 0..UART_NUM_MAX-1, != serial_port
     int panel_rx_buffer_size = 512; // 0 = reuse rx_buffer_size
 

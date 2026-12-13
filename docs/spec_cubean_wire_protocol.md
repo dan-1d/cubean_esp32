@@ -57,12 +57,22 @@ for every field this component uses (`baud_rate`, `data_bits`, `parity`,
 `CubeanUartConfig::mode` selects the wiring described in `README.md`:
 
 The roaster link uses the ESP32-S3 default UART0 pins (GPIO43/44); the native
-USB-Serial/JTAG pins (GPIO19/20) are reserved for the direct host link.
+USB-Serial/JTAG pins (GPIO19/20) are reserved for the direct host link. GPIO44
+is always the roaster's incoming data line (UART0 RX). GPIO43 is either the
+factory panel's `Tx` tap (UART1 RX in monitor-only mode) or the CuLink `TX` line
+to the roaster's `Rx` (UART0 TX in full-control mode).
 
 | Mode | Roaster line | Panel line | UARTs |
 |---|---|---|---|
 | `FullControl` | roaster `Tx` -> ESP **RX** (UART0 GPIO44), ESP **TX** (UART0 GPIO43) -> roaster `Rx` | — | one, full duplex |
-| `MonitorOnly` | roaster `Tx` -> ESP **RX** (UART0 GPIO43) | factory panel `Tx` -> ESP **RX** (UART1 GPIO44) | two, RX only |
+| `MonitorOnly` | roaster `Tx` -> ESP **RX** (UART0 GPIO44) | factory panel `Tx` / roaster `Rx` node -> ESP **RX** (UART1 GPIO43) | two, RX only |
+
+The CuLink carrier's single 4-pin harness is `1=GND, 2=Roaster Rx/Panel Tx,
+3=Roaster Tx, 4=+5V`. GPIO44 is permanently the roaster Tx input (J1.3);
+GPIO43 is the shared Roaster Rx/Panel Tx node (J1.2). Set JP1 closed for
+monitor mode and open for full control, and disconnect the panel in full
+control. This is the same mapping on every board; the carrier needs no
+separate preset.
 
 Monitor-only mode is a **tap**: the factory panel keeps driving the HW Control
 over the original cable and the ESP32 merely listens.
@@ -70,8 +80,9 @@ over the original cable and the ESP32 merely listens.
 - Two UART peripherals are required because a GPIO can be the RX pin of only one
   controller. `panel_serial_port` must differ from `serial_port`; `start()`
   rejects a configuration where they match.
-- The roaster channel is bound with `uart_set_pin(port, UART_PIN_NO_CHANGE, ...)`
-  in monitor-only mode, so the ESP32 never drives either line (both TX pins are
+- The roaster channel is bound with
+  `uart_set_pin(port, UART_PIN_NO_CHANGE, rx_gpio, ...)` in monitor-only mode
+  (RX = GPIO44), so the ESP32 never drives either line (both TX pins are
   unassigned).
 - `send()` always returns `false` (and logs one warning) in monitor-only mode;
   `can_transmit()` reports `false`.
@@ -223,19 +234,19 @@ enum class StopBits    { One, OnePointFive, Two };   // -> uart_stop_bits_t
 enum class DataBits    { Five, Six, Seven, Eight };  // -> uart_word_length_t
 
 struct CubeanUartConfig {
-    Mode      mode      = Mode::FullControl;
+    Mode      mode      = Mode::MonitorOnly;
     Transport transport = Transport::Pins;
 
     // Transport::Pins  (hardware; GPIO matrix via uart_set_pin)
-    int tx_gpio = 43;   // ESP32-S3 UART0 TX (GPIO43); monitor-only uses it as RX
-    int rx_gpio = 44;   // ESP32-S3 UART0 RX (GPIO44) behind the 1K/2K divider
+    int tx_gpio = 43;   // ESP32-S3 UART0 TX (GPIO43) -> roaster Rx; full control only
+    int rx_gpio = 44;   // ESP32-S3 UART0 RX (GPIO44) <- roaster Tx, both modes
 
     // Transport::SerialPort  (QEMU: `-serial unix:...` maps to the port)
     int serial_port = 0;   // 0..UART_NUM_MAX-1; hardware UART0
 
     // Mode::MonitorOnly: second, RX-only UART tapping the factory panel's Tx
     // line. Must differ from serial_port; ignored in Mode::FullControl.
-    int panel_rx_gpio       = 44;   // UART1 RX (GPIO44)
+    int panel_rx_gpio       = 43;   // UART1 RX (GPIO43, panel Tx tap in monitor-only)
     int panel_serial_port   = 1;    // 0..UART_NUM_MAX-1, != serial_port
     int panel_rx_buffer_size = 512; // 0 = reuse rx_buffer_size
 
@@ -369,8 +380,8 @@ idf_component_register(
   `CONFIG_CUBEAN_UART_ENABLE_DEMO` option (default `n`), a
   `CONFIG_CUBEAN_UART_MODE` choice (`MONITOR` default, `FULL_CONTROL`), the
   transport/parameter defaults, and — in monitor-only mode —
-  `CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 20) and
-  `CONFIG_CUBEAN_UART_PANEL_PORT` (default 2). When enabled, `app_main()` calls
+  `CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 43) and
+  `CONFIG_CUBEAN_UART_PANEL_PORT` (default 1). When enabled, `app_main()` calls
   the C-callable `cubean_uart_demo_start()` so the components link and can be run
   under `make sim-qemu`.
 - The demo lives in `main/cubean_uart_demo.cpp` because it composes the
@@ -397,9 +408,9 @@ idf_component_register(
 
 ## 11. Open questions
 
-- Confirm the final board wiring for UART0 (GPIO43 TX / GPIO44 RX) and the panel
-  tap (UART1 RX GPIO44); the native USB-Serial/JTAG pins GPIO19/20 are reserved
-  for the direct host (Artisan) link.
+- Confirm the final board wiring for UART0 (GPIO44 RX; GPIO43 TX in full control)
+  and the panel tap (UART1 RX GPIO43); the native USB-Serial/JTAG pins GPIO19/20
+  are reserved for the direct host (Artisan) link.
 - Confirm that the factory panel's UART is 9600 8N1 like the HW Control link;
   the panel channel currently reuses the roaster communication parameters.
 - QEMU does not emulate the GPIO matrix, so monitor mode's two-line wiring can

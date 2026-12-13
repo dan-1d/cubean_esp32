@@ -82,8 +82,9 @@ extern "C" void cubean_bridge_demo_start(void)
 #else
     // Hardware roaster link: use the configured UART pins/ports (the Cubean
     // board preset supplies the defaults; every value stays overridable).
-    // Both supported boards use UART0 on GPIO43/44 with the panel tap on
-    // GPIO44/UART1, but the pins are configurable for custom wiring.
+    // GPIO44 always receives the roaster's Tx stream (UART0 RX); GPIO43 is the
+    // roaster TX line in full-control mode or the panel Tx tap in monitor-only
+    // mode. All pins remain configurable for custom wiring.
     uart_config.transport = cubean::Transport::Pins;
     uart_config.tx_gpio = CONFIG_CUBEAN_UART_TX_GPIO;
     uart_config.rx_gpio = CONFIG_CUBEAN_UART_RX_GPIO;
@@ -93,7 +94,7 @@ extern "C" void cubean_bridge_demo_start(void)
     uart_config.panel_rx_gpio = CONFIG_CUBEAN_UART_PANEL_RX_GPIO;
     uart_config.panel_serial_port = CONFIG_CUBEAN_UART_PANEL_PORT;
     ESP_LOGI(TAG, "roaster UART%d RX=GPIO%d (monitor-only), panel UART%d RX=GPIO%d", uart_config.serial_port,
-             uart_config.tx_gpio, uart_config.panel_serial_port, uart_config.panel_rx_gpio);
+             uart_config.rx_gpio, uart_config.panel_serial_port, uart_config.panel_rx_gpio);
 #else
     ESP_LOGI(TAG, "roaster UART%d TX=GPIO%d RX=GPIO%d", uart_config.serial_port, uart_config.tx_gpio,
              uart_config.rx_gpio);
@@ -165,9 +166,8 @@ extern "C" void cubean_bridge_demo_start(void)
     // normal panel-authoritative path rather than forcing one curve.
 #if CONFIG_CUBEAN_BLE_ENABLE
     bridge_config.stream_status = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS > 0;
-    bridge_config.stream_interval_ms = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS > 0
-                                           ? CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS
-                                           : CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS;
+    bridge_config.stream_interval_ms = CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS > 0 ? CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS
+                                                                                : CONFIG_CUBEAN_ROASTSIM_INTERVAL_MS;
 #else
     // No BLE in this build (e.g. QEMU): the USB-Serial/Artisan link is poll-only.
     bridge_config.stream_status = false;

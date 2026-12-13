@@ -32,7 +32,7 @@ That is why the roaster link moved: it used to hijack the native-USB D+/D- pins
 
 | Link | Peripheral | Pins |
 |---|---|---|
-| Roaster HW Control | **UART0** | GPIO43 (TX) / GPIO44 (RX) |
+| Roaster HW Control | **UART0** | GPIO44 (RX); GPIO43 (TX in full control / panel RX in monitor) |
 | Host computer (Artisan) | **USB-Serial/JTAG** | GPIO19/20 (USB D+/D-) |
 
 Freeing 19/20 to be a real USB device is what makes this direct connection
@@ -43,10 +43,17 @@ possible.
 | Mode | Roaster RX | Roaster TX | Panel RX |
 |---|---|---|---|
 | Full control | UART0 RX = GPIO44 | UART0 TX = GPIO43 | — |
-| Monitor only | UART0 RX = GPIO43 | unassigned | UART1 RX = GPIO44 |
+| Monitor only | UART0 RX = GPIO44 | unassigned | UART1 RX = GPIO43 |
 
-The roaster and panel Tx lines must be level-shifted to 3.3 V with the 1K/2K
-divider described in the top-level `README.md`.
+GPIO44 is always the roaster's incoming data line (the roaster `Tx` input) and
+GPIO43 is either the panel's `Tx` tap (monitor mode) or CuLink's `TX` to the
+roaster's `Rx` (full control). The CuLink carrier's single 4-pin JST-XH harness
+is `1=GND, 2=Roaster Rx/Panel Tx` (GPIO43), `3=Roaster Tx` (GPIO44), `4=+5V`;
+the panel is disconnected in full-control mode. This mapping is identical on
+every board, so the carrier uses the `s3-zero` board preset.
+
+The roaster and panel Tx lines must be level-shifted to 3.3 V with the
+1 kΩ / 1.8 kΩ divider described in the top-level `README.md`.
 
 ## TC4 ASCII on the wire
 

@@ -7,7 +7,7 @@
 # or, via the wrapper, `make production` / `make prod-flash`.
 #
 # Unlike the simulated-roaster defaults, the roaster link is the real UART0
-# (GPIO43/44), not Transport::Mock, so the TC4 bridge forwards actual
+# (GPIO44 = roaster RX), not Transport::Mock, so the TC4 bridge forwards actual
 # measurements to the BLE (HiBean) and USB-Serial (Artisan) hosts.
 
 # Use the real roaster UART. The on-device roast simulator is intentionally left
@@ -17,7 +17,7 @@
 # CONFIG_CUBEAN_ROASTSIM_ENABLE is not set
 
 # Keep the factory panel in control: the ESP32 only taps the roaster status
-# stream (UART0 RX, GPIO43) and the panel command stream (UART1 RX, GPIO44) and
+# stream (UART0 RX, GPIO44) and the panel command stream (UART1 RX, GPIO43) and
 # forwards decoded status to the hosts. No TX is driven; host commands are
 # acknowledged but not sent to the roaster.
 CONFIG_CUBEAN_UART_MODE_MONITOR=y

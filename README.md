@@ -56,7 +56,17 @@ independent of the roaster link:
 | Operating mode | Roaster / panel UARTs | Host link |
 | --- | --- | --- |
 | **Full control** | One full-duplex UART: UART0 **TX = GPIO43**, **RX = GPIO44** | USB-Serial/JTAG GPIO19/20 |
-| **Monitor only** | Two RX-only UARTs: UART0 **RX = GPIO43** (roaster), UART1 **RX = GPIO44** (panel) | USB-Serial/JTAG GPIO19/20 |
+| **Monitor only** | Two RX-only UARTs: UART0 **RX = GPIO44** (roaster incoming), UART1 **RX = GPIO43** (panel Tx) | USB-Serial/JTAG GPIO19/20 |
+
+> **Universal pin map.** GPIO44 is always the roaster's incoming data line (the
+> roaster `Tx` input, UART0 RX). GPIO43 is either the factory panel's `Tx` tap
+> (UART1 RX in monitor mode) or CuLink's `TX` to the roaster's `Rx` (UART0 TX in
+> full control). The CuLink ESP32-S3-Zero carrier wires this with a single 4-pin
+> JST-XH harness: `1=GND`, `2=Roaster Rx/Panel Tx` (GPIO43, J1.2), `3=Roaster Tx`
+> (GPIO44, J1.3), `4=+5V`. It uses the standard `BOARD=s3-zero` preset — no
+> carrier-specific configuration is needed. Set JP1 closed for monitor mode and
+> open for full control; the panel is disconnected in full control. Carrier
+> schematic: `schematics/culink-esp32s3-zero-carrier/`.
 
 > **Console note.** UART0 carries roaster data and the USB-Serial/JTAG port
 > carries the TC4 host link, so neither can also carry the ESP-IDF log console on
@@ -96,24 +106,23 @@ currently **not tested or supported**.)
 The factory control panel stays in control and CuLink only listens on **two
 independent receive lines**:
 
-- Connect roaster's `HW Control Tx UART pin` to CuLink **UART0 RX (GPIO43)** (through the 1K/1.8K divider) — roaster status stream
-- Connect factory control panel System Controller's `Tx UART pin` to CuLink **UART1 RX (GPIO44)** (through the 1K/1.8K divider) — panel command stream
+- Connect roaster's `HW Control Tx UART pin` to CuLink **UART0 RX (GPIO44)** (through the 1K/1.8K divider) — roaster status stream
+- Connect factory control panel System Controller's `Tx UART pin` to CuLink **UART1 RX (GPIO43)** (through the 1K/1.8K divider) — panel command stream
 - Maintain the factory connection between the factory control panel and the HW Control Unit
 
 Both lines are inputs, so no CuLink TX pins are assigned. The
 `cubean_uart_interface` component opens the roaster status stream on `UART0`
-(GPIO43) and the factory panel's command stream on `UART1` (GPIO44).
+and the factory panel's command stream on `UART1`.
 Transmitting is disabled (`can_transmit() == false`, `send()` returns `false`).
 
 Select the mode in `make menuconfig-roastersim` (or `make menuconfig-production`
 for the real-roaster build) → *Cubean UART interface* →
 *Operating mode* (or via `CONFIG_CUBEAN_UART_MODE_MONITOR` /
-`CONFIG_CUBEAN_UART_MODE_FULL_CONTROL`). In monitor mode the roaster RX pin is
-`CONFIG_CUBEAN_UART_TX_GPIO` (default 43), the panel endpoint is configured with
-`CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default 44) and `CONFIG_CUBEAN_UART_PANEL_PORT`
-(default 1, must differ from the roaster UART port). In full-control mode the
-pins are `CONFIG_CUBEAN_UART_TX_GPIO` (default 43) and `CONFIG_CUBEAN_UART_RX_GPIO`
-(default 44).
+`CONFIG_CUBEAN_UART_MODE_FULL_CONTROL`). The roaster RX pin is
+`CONFIG_CUBEAN_UART_RX_GPIO` (default 44) in both modes. In monitor mode the
+panel endpoint is configured with `CONFIG_CUBEAN_UART_PANEL_RX_GPIO` (default
+43) and `CONFIG_CUBEAN_UART_PANEL_PORT` (default 1, must differ from the roaster
+UART port); the full-control TX pin is `CONFIG_CUBEAN_UART_TX_GPIO` (default 43).
 
 ### Panel state and temperature-curve selection
 
@@ -181,9 +190,9 @@ while resetting still enters the ROM download mode, as on any ESP32-S3 board.
 
 | Board | `BOARD=` | Status LED | Curve button | Roaster UART |
 | --- | --- | --- | --- | --- |
-| Waveshare ESP32-S3-Zero | `s3-zero` (default) | WS2812 on GPIO21 | BOOT on GPIO0 | UART0 GPIO43/44 |
-| ESP32-S3-DevKitC-1 **v1.1** | `s3-devkitc1` | WS2812 on GPIO38 | BOOT on GPIO0 | UART0 GPIO43/44 |
-| ESP32-S3-DevKitC-1 **v1.0** | `s3-devkitc1-v10` | WS2812 on GPIO48 | BOOT on GPIO0 | UART0 GPIO43/44 |
+| Waveshare ESP32-S3-Zero (and the CuLink carrier) | `s3-zero` (default) | WS2812 on GPIO21 | BOOT on GPIO0 | GPIO44 RX; GPIO43 panel RX / full-control TX |
+| ESP32-S3-DevKitC-1 **v1.1** | `s3-devkitc1` | WS2812 on GPIO38 | BOOT on GPIO0 | GPIO44 RX; GPIO43 panel RX / full-control TX |
+| ESP32-S3-DevKitC-1 **v1.0** | `s3-devkitc1-v10` | WS2812 on GPIO48 | BOOT on GPIO0 | GPIO44 RX; GPIO43 panel RX / full-control TX |
 
 > The DevKitC-1 revision is printed on the board (and differs only in the RGB
 > LED GPIO: v1.1 = GPIO38, v1.0 = GPIO48). If you pick the wrong preset the
@@ -209,12 +218,14 @@ reuses another board's pin configuration. The production flavor uses the matchin
 `build-production[-<board>]/` tree.
 
 > **DevKitC-1 wiring note.** The on-board USB-to-UART bridge is wired to
-> GPIO43/44. It can share the roaster RX line (the 1K/1.8K divider still works),
-> but its idle-high TX output fights a panel tap driven onto GPIO44. If you keep
-> the bridge connected, move the roaster/panel RX pins in *Cubean UART
-> interface* (e.g. `CONFIG_CUBEAN_UART_TX_GPIO` / `PANEL_RX_GPIO`) to free pins
+> GPIO43/44. Its idle-high TX output fights an input driven onto GPIO43 (the
+> panel tap) and it shares GPIO44 with the roaster RX (the 1K/1.8K divider still
+> works there). If you keep the bridge connected, move the roaster RX
+> (`CONFIG_CUBEAN_UART_RX_GPIO`) and/or the panel tap
+> (`CONFIG_CUBEAN_UART_PANEL_RX_GPIO`) in *Cubean UART interface* to free pins
 > - avoid 0/3/45/46 (strapping), 19/20 (native USB), 26-37 (flash/PSRAM on
-> WROOM modules). The native USB-Serial/JTAG port stays the TC4/Artisan link.
+> WROOM modules). In full-control mode `CONFIG_CUBEAN_UART_TX_GPIO` is the line
+> CuLink drives. The native USB-Serial/JTAG port stays the TC4/Artisan link.
 
 # Bluetooth Design
 
@@ -411,6 +422,14 @@ The firmware is built with the ESP-IDF CMake build system (see the ESP-IDF "Get 
 > generated `sdkconfig` (or `sdkconfig.qemu` / `sdkconfig.production`), delete it
 > (or run `make fullclean`) so the defaults are re-applied; otherwise the new
 > options keep their Kconfig default (`CUBEAN_ROASTSIM_ENABLE=n`).
+>
+> **UART pin-map migration.** The monitor mapping changed to the universal design
+> (GPIO44 = roaster RX, GPIO43 = panel RX) and the `s3-zero-carrier` preset was
+> removed. A previously generated `sdkconfig` still carries the old
+> `CONFIG_CUBEAN_UART_PANEL_RX_GPIO=44`; delete the generated configs (or run
+> `make fullclean`) so the new defaults (`PANEL_RX_GPIO=43`, `RX_GPIO=44`) are
+> applied. Monitor-only builds that kept `TX_GPIO=43` no longer use it; the
+> roaster RX comes from `RX_GPIO`.
 
 Build steps from the ESP-IDF guide and their containerised equivalents:
 

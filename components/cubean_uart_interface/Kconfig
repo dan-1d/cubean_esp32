@@ -26,45 +26,47 @@ menu "Cubean UART interface"
         prompt "Operating mode"
         default CUBEAN_UART_MODE_MONITOR
         help
-            Full control: the ESP32 is the System Controller (UART0, GPIO44 =
-            roaster RX, GPIO43 = roaster TX). Monitor only: the factory control
-            panel stays connected to the HW Control and the ESP32 only listens
-            (UART0/GPIO43 = roaster RX, UART1/GPIO44 = panel TX -> ESP RX).
+            Full control: the ESP32 is the System Controller and drives the
+            roaster's Rx line (UART0: GPIO43 = TX, GPIO44 = RX). Monitor only:
+            the factory control panel stays connected to the HW Control and the
+            ESP32 only listens. In both modes GPIO44 is the roaster's incoming
+            data line (UART0 RX); GPIO43 is either the panel's Tx tap (UART1 RX,
+            monitor only) or the CuLink TX line to the roaster's Rx (full
+            control).
         config CUBEAN_UART_MODE_FULL_CONTROL
             bool "Full control (UART0 GPIO43 = TX, GPIO44 = RX)"
         config CUBEAN_UART_MODE_MONITOR
-            bool "Monitor only (UART0 GPIO43 = roaster RX, UART1 GPIO44 = panel RX)"
+            bool "Monitor only (roaster RX GPIO44, panel RX GPIO43)"
     endchoice
 
     config CUBEAN_UART_TX_GPIO
-        int "TX GPIO"
+        int "Roaster TX GPIO (full-control mode)"
         range 0 48
         default 43
         help
-            GPIO used as the ESP32 TX line to the roaster in full-control mode,
-            and as the UART0 RX input for the roaster stream in monitor-only
-            mode. Both supported boards use the ESP32-S3 UART0 default GPIO43;
-            override it if the roaster link is wired elsewhere (for example to
-            move it off the ESP32-S3-DevKitC-1 on-board USB-to-UART bridge,
-            which also sits on GPIO43/44).
+            GPIO driven as the ESP32 TX line to the roaster's Rx pin in
+            full-control mode (default GPIO43). In monitor-only mode this line
+            is not assigned; the ESP32 never drives the roaster/panel buses.
 
     config CUBEAN_UART_RX_GPIO
-        int "RX GPIO"
+        int "Roaster incoming data (RX) GPIO"
         range 0 48
         default 44
         help
-            GPIO used as the ESP32 RX line from the roaster in full-control
-            mode (behind the 1K/2K divider). Defaults to the ESP32-S3 UART0 RX
-            pin, GPIO44.
+            GPIO used as the ESP32 RX line that receives the roaster's Tx stream
+            in both operating modes (behind the 1 kΩ / 1.8 kΩ divider). Defaults
+            to the ESP32-S3 UART0 RX pin, GPIO44.
 
     config CUBEAN_UART_PANEL_RX_GPIO
         int "Panel RX GPIO"
         depends on CUBEAN_UART_MODE_MONITOR
         range 0 48
-        default 44
+        default 43
         help
             GPIO used for the monitor-only UART1 RX line that taps the factory
-            control panel's Tx pin (default GPIO44, behind a 1K/2K divider).
+            control panel's Tx pin (behind a 1 kΩ / 1.8 kΩ divider). Defaults to
+            GPIO43, the shared Roaster Rx / Panel Tx node on the CuLink carrier;
+            in full-control mode that same pin is the CuLink TX line.
 
     config CUBEAN_UART_PANEL_PORT
         int "Panel UART port number"

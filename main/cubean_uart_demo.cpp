@@ -75,7 +75,7 @@ class LoggingListener : public cubean::IFrameListener
                  static_cast<unsigned>(frame.temperature_raw), hex.data());
     }
 
-    // Monitor-only: the factory panel's command stream, tapped on UART1 RX (GPIO44).
+    // Monitor-only: the factory panel's command stream, tapped on UART1 RX (GPIO43).
     void on_control_frame(const cubean::ControllerToRoasterFrame &frame) override
     {
         // The panel's family nibble selects the decode curve while it is fresh.
