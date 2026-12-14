@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "culink")(type "KiCad")(uri "${KIPRJMOD}/culink.kicad_sym")(options "")(descr "CuLink ESP32-S3-Zero carrier symbols"))
+)
