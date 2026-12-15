@@ -122,20 +122,53 @@ Artisan: Device="WebSocket", Host=127.0.0.1, Port=8765, Path=/
    | 1 (Bean / BT) | `beanTemp` | `C` (or `F` to match `--units F`) |
    | 2 (ET) | `ambientTemp` | `C` (always `-1.0`: no ET probe) |
    | 3 (extra) | `heat` | – |
-   | 4 (extra) | `fan` | – |
+   | 4 (extra) | `air` | – |
 
    `ambientTemp` is always the `-1.0` sentinel because the roaster has a single
    bean probe; Artisan will show that channel as invalid, matching the TC4
    serial path.
 
-A starting Artisan machine profile is provided in
-[`artisan/tc4_websocket.aset`](artisan/tc4_websocket.aset). Import it with
-Artisan's **Machines → Import** and verify the WebSocket fields after import;
-the manual table above is authoritative.
+4. Add WebSocket extra device **112** (`+WebSocket 34`) so Artisan reads
+   channels 3/4. Set `channel_requests` to `getData` for channels 3 and 4
+   (Artisan's extra-device path uses per-channel requests). That produces the
+   **Heat** and **Air** curves.
 
-For extra channels 3/4, add an **extra WebSocket device** (112/113) in Artisan
-with `channel_requests` set to `getData` for those channels and the node names
-`heat` / `fan`.
+5. Heat/Air as events: Artisan’s four **Quantifiers** can be sourced from extra
+   channels. Map quantifier 1 → source `2` (Heat) and quantifier 2 → source `3`
+   (Air), with min `0`, max `100`, coarse off. Name custom event types 1 and 2
+   `Heat` / `Air` in the Events dialog. Artisan then records a **Heat** or
+   **Air** event automatically whenever that channel value changes.
+
+### Machine profile installation
+
+A ready-made Artisan 5 machine profile is
+[`artisan/Machines/CuLink/tc4_websocket.aset`](artisan/Machines/CuLink/tc4_websocket.aset):
+
+1. Copy the `Machines/CuLink` folder into the Artisan installation's
+   `Machines` folder (next to `artisan.exe`; may require administrator rights).
+2. Restart Artisan, open the **Machines** menu, and choose
+   **CuLink → tc4_websocket**.
+
+It configures the WebSocket device (id 111), channel nodes, extra device 112
+(Heat/Air), event names, and the two quantifiers. It also makes the layout
+deterministic: **Controls** visible, the event button bar and **Events Editor**
+hidden, only the **Heat** and **Air** slider groups shown, the **ET curve and
+ET LCD hidden**, all `showEtypes` display flags off, **Glow** enabled, and stale
+custom event buttons removed (the old “Drum ON/OFF” rows were leftover extra
+buttons whose type index 1 changed from Drum to Air when the event types were
+renamed; they are not useful for this read-only bridge). Machine defaults are
+set to **0.3 kg** capacity and **Electric** heating. `[ExtraComm]` contains
+one entry per extra device; Artisan builds one internal serial-port object per
+extra device slot even when the device is a WebSocket, and its sampling loop
+requires `Extra-Serial`, `Extra-Devices`, and `Extra-Temp` lengths to match.
+One-element list keys (e.g. `extradevices`) are stored as QSettings
+`@Variant(...)` values: a plain `extradevices=112` is read by Qt as a *string*,
+which Artisan's `toList()` then splits into `['1','1','2']` (three devices).
+
+> Do **not** use *File → Load Settings* on this file. Artisan machine profiles
+> intentionally have no top-level `Mode` key, and that path rejects files
+> without it. There is also no “Machines → Import” command in Artisan 5.
+
 
 ## Wire protocol
 
@@ -152,13 +185,14 @@ Reply (bridge → Artisan) within Artisan's 500 ms timeout:
   "beanTemp":204.5,
   "ambientTemp":-1.0,
   "heat":80,
+  "air":55,
   "fan":55,
   "units":"C"
 }}
 ```
 
 * `beanTemp` ← TC4 field 3 (BT), `ambientTemp` ← field 2 (ET), `heat` ← field 4,
-  `fan` ← field 5.
+  `air`/`fan` ← field 5.
 * `id` is echoed exactly (Artisan blocks until it sees it).
 * `startRoasting`, `stopRoasting`, `addEvent`, `keepAlive` and unknown commands
   are acknowledged with `{"id":...,"result":"ok"}` so a blocking `send()`
@@ -170,6 +204,19 @@ Reply (bridge → Artisan) within Artisan's 500 ms timeout:
 
 ## Troubleshooting
 
+* **Config → Events raises `list index out of range`** — Artisan’s Events dialog
+  reads five `showEtypes` entries (event types 1–4 plus the untyped “--” type).
+  An earlier profile supplied only four. The shipped profile has five; replace
+  it and restart Artisan.
+* **Artisan error “extra devices lengths don't match”** — the machine profile
+  must define `[ExtraComm]` with one entry per extra device, because Artisan
+  creates an extra serial-port object for every extra slot (even WebSocket
+  ones). The shipped profile does this. If you loaded an older profile, replace
+  it, restart Artisan, and reselect **Machines → CuLink**; if the error
+  persists, use Artisan's **Config → Extra Devices → Reset** first. The error
+  text reports `Extra-Serial=0 Extra-Devices=3 Extra-Temp=3` when a profile
+  without `[ExtraDev]`/`[ExtraComm]` left Artisan's three default extra devices
+  in place.
 * **No BLE device found** — use `--address`; make sure the adapter is enabled
   and the ESP32 is powered. Windows 11 sometimes omits advertised names, so
   address matching is the reliable fallback.
@@ -195,14 +242,16 @@ Windows) with `+crt-static`, then stages and zips:
 ```
 dist/tc4-ws-bridge-win64/
   tc4-ws-bridge.exe
-  artisan/tc4_websocket.aset
+  Machines/CuLink/tc4_websocket.aset
+  INSTALL-ARTISAN.txt
   README.md
   QUICKSTART.txt
 dist/tc4-ws-bridge-win64-v0.1.0.zip
 ```
 
-Copy the folder or zip to the Windows PC. The archive is gitignored; re-run the
-script to refresh it.
+The script validates the Artisan profile (`artisan/validate_aset.py`) before
+packaging. Copy the folder or zip to the Windows PC. The archive is gitignored;
+re-run the script to refresh it.
 
 ## Tests
 

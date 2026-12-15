@@ -29,12 +29,25 @@ impl DummyLink {
 
     fn temperature_c(&self) -> f64 {
         let phase = (self.start.elapsed().as_secs_f64() % CYCLE_SECONDS) / CYCLE_SECONDS;
-        let ramp = if phase < 0.5 {
-            phase * 2.0
-        } else {
-            2.0 - phase * 2.0
-        };
-        FLOOR_C + SPAN_C * ramp
+        FLOOR_C + SPAN_C * triangle(phase)
+    }
+
+    fn heat_percent(&self) -> f64 {
+        let phase = (self.start.elapsed().as_secs_f64() % CYCLE_SECONDS) / CYCLE_SECONDS;
+        (100.0 * triangle((phase + 0.15) % 1.0)).round()
+    }
+
+    fn air_percent(&self) -> f64 {
+        let phase = (self.start.elapsed().as_secs_f64() % CYCLE_SECONDS) / CYCLE_SECONDS;
+        (100.0 * triangle((phase + 0.55) % 1.0)).round()
+    }
+}
+
+fn triangle(phase: f64) -> f64 {
+    if phase < 0.5 {
+        phase * 2.0
+    } else {
+        2.0 - phase * 2.0
     }
 }
 
@@ -56,8 +69,8 @@ impl Tc4Link for DummyLink {
         Ok(Tc4Status {
             et: INVALID,
             bt,
-            heat: 0.0,
-            fan: 0.0,
+            heat: self.heat_percent(),
+            fan: self.air_percent(),
         })
     }
 

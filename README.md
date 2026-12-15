@@ -667,6 +667,9 @@ cargo build --release            # on Windows
 Run `tc4-ws-bridge.exe`, then set Artisan → Device = **WebSocket**,
 Host `127.0.0.1`, Port `8765`, Path `/`, request command `getData`, and the node
 mapping `beanTemp` / `ambientTemp` (see the full table in the utility README).
+The bundled Artisan machine profile also exposes **heat** and **air** as extra
+channels and records them as automatic **Heat/Air events** via Artisan's
+Quantifiers.
 
 See `docs/tc4_ws_bridge.md` and `utilities/tc4_ws_bridge/README.md`.
 

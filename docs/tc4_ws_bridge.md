@@ -51,16 +51,74 @@ Request / reply:
 
 ```json
 {"command":"getData","id":12345,"roasterID":0}
-{"id":12345,"data":{"beanTemp":204.5,"ambientTemp":-1.0,"heat":80,"fan":55,"units":"C"}}
+{"id":12345,"data":{"beanTemp":204.5,"ambientTemp":-1.0,"heat":80,"air":55,"fan":55,"units":"C"}}
 ```
 
 Node mapping: `beanTemp` = TC4 BT, `ambientTemp` = TC4 ET (always `-1.0`),
-`heat` = field 4, `fan` = field 5. `units` reflects `--units`.
+`heat` = field 4, `air` (and the legacy alias `fan`) = field 5. `units` reflects
+`--units`.
 
 Every command with an `id` is answered: `getData` with data, everything else
 with `{"id":...,"result":"ok"}`. `setControlParams` is translated only with
 `--control` (`burner`→`OT1`, `exhaustFan`/`fan`→`OT2`, `drum`→`DRUM`,
 `filter`→`FILTER`).
+
+## Heat and Air as Artisan events
+
+Heat/air are exposed through Artisan's **extra WebSocket device 112**
+(`+WebSocket 34`), which reads channels 3/4. Because Artisan's extra-device path
+uses per-channel requests, `channel_requests` for channels 3 and 4 must be
+`getData`.
+
+Artisan's four **Quantifiers** can then source their values from extra channels
+(`source = 2 + x`, where `x` is the zero-based extra channel):
+
+| Event | Extra channel | Quantifier source |
+|---|---|---|
+| Heat | 3 (`x=0`) | **2** |
+| Air | 4 (`x=1`) | **3** |
+
+With event types named `Heat` and `Air` (`[events] etypes=...`), Artisan
+automatically records a Heat or Air event whenever the corresponding value
+changes. The shipped machine profile configures this; `--dummy` varies both
+values so the behaviour can be tested without hardware.
+
+The Artisan machine profile
+(`utilities/tc4_ws_bridge/artisan/Machines/CuLink/tc4_websocket.aset`) is a
+QSettings INI machine profile for Artisan 5. Install it by copying the
+`Machines/CuLink` folder into the Artisan installation's `Machines` folder and
+selecting it from the **Machines** menu. Do not use *File → Load Settings*: that
+path requires a top-level `Mode` key, which machine profiles intentionally omit.
+The profile includes `[ExtraComm]` with one entry per extra device, because
+Artisan's sampling loop requires `len(extraser) == len(extradevices) ==
+len(extratimex)`; a missing `[ExtraComm]` raises “extra devices lengths don't
+match” on connect. One-element list values are stored as QSettings
+`@Variant(...)`; a plain `extradevices=112` is read as a string and Artisan's
+`toList()` splits it into three characters.
+
+The profile also pins the layout and machine defaults:
+
+* root `controlsflags=1, 1, 1` — Controls panel visible
+* root `ETcurve=false`, `ETlcd=false` — no ET plot and no ET LCD (no ET probe)
+* `[events] eventsbuttonflag=0`, `minieventsflags=0, 0, 0` — no event button
+  bar and no Events Editor
+* `[events] showEtypes=false, false, false, false, false` — event-type display
+  checkboxes off
+* `[ExtraEventButtons]` empty — removes stale custom buttons such as the
+  “Drum ON/OFF” rows (their type became Air when the event names changed)
+* `[Sliders] slidervisibilities=1, 1, 0, 0` — only the Heat and Air slider groups
+  (sliders 3/4, including “Damper”, are hidden)
+* `[Style] glow=1` — Glow enabled by default
+* `[MachineSetup] capacity=0.3`, `heating_type=3` (Electric), mirrored by
+  `roastersize_setup`/`roasterheating_setup` in `[General]`
+
+## Device id
+
+Artisan's device id is an index into its driver registry, not a free
+configuration value: `[Device] id=111` selects `WebSocket`. Ids `0` and `1` are
+the Fuji PID and Omega HH806AU drivers. The WebSocket tab's own `machineID`
+(sent as `roasterID`) is free-form and may be `0` or `1`.
+
 
 ## Windows specifics
 

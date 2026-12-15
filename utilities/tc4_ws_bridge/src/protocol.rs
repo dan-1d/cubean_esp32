@@ -93,6 +93,7 @@ fn data_value(metrics: &Metrics, opts: &Options) -> Value {
     data.insert("ambientTemp".to_owned(), json!(snapshot.status.et));
     data.insert("heat".to_owned(), json!(snapshot.status.heat));
     data.insert("fan".to_owned(), json!(snapshot.status.fan));
+    data.insert("air".to_owned(), json!(snapshot.status.fan));
     data.insert("units".to_owned(), json!(opts.units.as_str()));
     if snapshot.stale {
         data.insert("stale".to_owned(), json!(true));
@@ -175,6 +176,7 @@ mod tests {
         assert_eq!(reply["data"]["ambientTemp"], json!(-1.0));
         assert_eq!(reply["data"]["heat"], json!(72.0));
         assert_eq!(reply["data"]["fan"], json!(33.0));
+        assert_eq!(reply["data"]["air"], json!(33.0));
         assert_eq!(reply["data"]["units"], json!("C"));
     }
 
