@@ -31,5 +31,11 @@ build-production-s3-*/
 sdkconfig.s3-*
 sdkconfig.production.s3-*
 
+# Rust build output
+target/
+
+# Packaged Windows release (rebuild with package_windows.sh)
+utilities/tc4_ws_bridge/dist/
+
 # Private Artisan Logs
 artisan_config/logs

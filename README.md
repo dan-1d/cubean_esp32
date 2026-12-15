@@ -647,3 +647,27 @@ python3 utilities/artisan_ble_bridge/artisan_ble_bridge.py --dummy    # no hardw
 See `docs/artisan_ble_bridge.md` and
 `utilities/artisan_ble_bridge/README.md` for setup and options.
 
+### Artisan WebSocket bridge (Rust, Windows)
+
+`utilities/tc4_ws_bridge/` is a self-contained Rust program that connects to the
+ESP32 over BLE and serves the TC4 stream directly to **Artisan Scope's
+WebSocket device** (id 111) — no Python, .NET, or virtual COM-port driver is
+needed. It polls the firmware with `READ` and answers Artisan's JSON `getData`
+requests from a cached sample.
+
+```sh
+cd utilities/tc4_ws_bridge
+cargo test
+cargo build --release            # on Windows
+# or cross-compile from Linux:
+#   rustup target add x86_64-pc-windows-msvc
+#   RUSTFLAGS="-C target-feature=+crt-static" cargo xwin build --release --target x86_64-pc-windows-msvc
+```
+
+Run `tc4-ws-bridge.exe`, then set Artisan → Device = **WebSocket**,
+Host `127.0.0.1`, Port `8765`, Path `/`, request command `getData`, and the node
+mapping `beanTemp` / `ambientTemp` (see the full table in the utility README).
+
+See `docs/tc4_ws_bridge.md` and `utilities/tc4_ws_bridge/README.md`.
+
+
