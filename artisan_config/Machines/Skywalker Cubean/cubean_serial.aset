@@ -1,0 +1,117 @@
+# Skywalker Cubean serial - Artisan 5 machine profile (minimal).
+# Qt QSettings INI format. Install by copying the "Skywalker Cubean" folder into
+# <Artisan installation>/Machines/ and selecting it from the Machines menu.
+# Do NOT load this via File -> Load Settings (that path requires a Mode key,
+# which machine profiles intentionally omit).
+# Serial-transport counterpart to cubean_websocket.aset.
+
+controlsflags=1, 1, 1
+readingslcdsflags=0, 1, 1
+ETcurve=false
+ETlcd=false
+BTcurve=true
+BTlcd=true
+
+[General]
+Delay=1000
+Oversampling=false
+roastertype_setup=SkyWalker Cubean - serial
+roastersize_setup_default=0.3
+roastersize_setup=0.3
+roasterheating_setup_default=3
+roasterheating_setup=3
+
+[Device]
+id=19
+
+# Serial link parameters for the Cubean. There is deliberately no `comport`
+# key here: Artisan reads [SerialPort] comport with the *current* port as its
+# default (settingsLoad: settings.value('comport', self.ser.comport)), so a
+# hardcoded COMx would overwrite every host's port when this machine profile is
+# loaded. Omitting it preserves whatever port the user picked via
+# Config -> Port... -> ET/BT (that Comm Port field is auto-populated from the OS
+# port list). Each host sets its own port there once; Artisan remembers it.
+[SerialPort]
+baudrate=115200
+bytesize=8
+parity=N
+stopbits=1
+timeout=0.8
+
+# One entry per extra device (see [ExtraDev]). Artisan's sampling loop requires
+# len(extradevices) == len(ExtraComm.*); a missing entry raises
+# "extra devices lengths don't match" on connect.
+[ExtraComm]
+extrabaudrate=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0K\0)
+extrabytesize=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\b)
+extracomport=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\b\0\x43\0O\0M\0\x31)
+extraparity=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x2\0N)
+extrastopbits=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x1)
+extratimeout=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x6?\xe0\0\0\0\0\0\0)
+
+# Extra device 28 provides Heat and Air as extra channels.
+[ExtraDev]
+extradevicecolor1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x35\0\x64\0\x30\0\x30)
+extradevicecolor2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x39\0\x39\0\x63\0\x39)
+extradevices=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x1c)
+extraname1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\b\0H\0\x65\0\x61\0t)
+extraname2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x6\0\x41\0i\0r)
+extraCurveVisibility1=true, true, true, true, true, true, true, true, true, true
+extraCurveVisibility2=true, true, true, true, true, true, true, true, true, true
+extraLCDvisibility1=true, false, false, false, false, false, false, false, false, false
+extraLCDvisibility2=true, false, false, false, false, false, false, false, false, false
+extraDelta1=false, false, false, false, false, false, false, false, false, false
+extraDelta2=false, false, false, false, false, false, false, false, false, false
+extraFill1=0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+extraFill2=0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+
+[events]
+etypes=Heat, Air, Drum, Damper
+showEtypes=false, false, false, false, false
+eventsbuttonflag=0
+minieventsflags=0, 0, 0
+eventsshowflag=1
+eventsGraphflag=1
+
+# Empty to remove stale custom buttons (e.g. the "Drum ON/OFF" rows).
+[ExtraEventButtons]
+extraeventsactions=
+extraeventsactionstrings=
+extraeventstypes=
+extraeventsvalues=
+extraeventsvisibility=
+extraeventslabels=
+extraeventsdescriptions=
+extraeventbuttoncolor=
+extraeventbuttontextcolor=
+
+[RoC]
+DeltaET=false
+DeltaETlcd=false
+
+[Style]
+glow=1
+
+[Quantifiers]
+clusterEventsFlag=false
+quantifieractive=1, 1, 0, 0
+quantifiersource=2, 3, 0, 0
+quantifiermin=0, 0, 0, 0
+quantifiermax=100, 100, 100, 100
+quantifiercoarse=0, 0, 0, 0
+eventquantifieraction=0, 0, 0, 0
+eventquantifierSV=0, 0, 0, 0
+
+[Sliders]
+ModeTempSliders=C
+eventslidersflags=1, 1, 1
+slidervisibilities=1, 1, 0, 0
+eventsliderunits=%, %, ,
+eventslidercoarse=0, 0, 0, 0
+eventslidertemp=0, 0, 0, 0
+slideractions=0, 0, 0, 0
+slidercommands=, , ,
+
+[MachineSetup]
+capacity=0.3
+heating_type=3

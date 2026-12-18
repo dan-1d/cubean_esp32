@@ -1,0 +1,62 @@
+menu "Cubean status LED (WS2812)"
+
+    config CUBEAN_STATUS_LED_ENABLE
+        bool "Enable the roaster status LED"
+        depends on SOC_RMT_SUPPORTED
+        default y
+        help
+            Drives a WS2812 status LED on the configured GPIO. The LED is
+            steady purple at boot and flashes 200 ms color slots in a
+            2000 ms period when roaster data, Bluetooth, or Artisan traffic is
+            active. The underlying RMT/WS2812 driver is the generic
+            led_control_ws2812 component.
+
+            QEMU does not emulate the GPIO/RMT path, so the QEMU defaults
+            disable this option.
+
+    config CUBEAN_STATUS_LED_GPIO
+        int "WS2812 data GPIO"
+        depends on CUBEAN_STATUS_LED_ENABLE
+        range 0 48
+        default 21 if CUBEAN_BOARD_S3_ZERO
+        default 48 if CUBEAN_DEVKITC1_V10
+        default 38 if CUBEAN_BOARD_S3_DEVKITC1
+        default 21
+        help
+            GPIO connected to the on-board WS2812 data input. Both supported
+            boards use a single WS2812 pixel:
+
+              ESP32-S3-Zero        GPIO21
+              ESP32-S3-DevKitC-1   GPIO38 (v1.1; early v1.0 boards GPIO48)
+
+            Override this for a custom board or a different DevKitC-1
+            revision.
+
+    config CUBEAN_STATUS_LED_PERIOD_MS
+        int "Flash period (ms)"
+        depends on CUBEAN_STATUS_LED_ENABLE
+        range 200 10000
+        default 2000
+        help
+            Outer time-slot period. Active states get consecutive 200 ms slots
+            at the start of each period; the rest of the period is purple.
+
+    config CUBEAN_STATUS_LED_FLASH_MS
+        int "Flash slot duration (ms)"
+        depends on CUBEAN_STATUS_LED_ENABLE
+        range 20 1000
+        default 200
+        help
+            Duration of one active-state color slot.
+
+    config CUBEAN_STATUS_LED_ACTIVITY_WINDOW_MS
+        int "Activity window (ms)"
+        depends on CUBEAN_STATUS_LED_ENABLE
+        range 100 60000
+        default 2000
+        help
+            How long roaster data, Artisan requests, and Artisan responses stay
+            active after the last event. Bluetooth uses the live connection
+            state instead.
+
+endmenu

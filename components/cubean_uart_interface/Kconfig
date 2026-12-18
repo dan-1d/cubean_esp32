@@ -1,0 +1,119 @@
+menu "Cubean UART interface"
+
+    config CUBEAN_UART_ENABLE_DEMO
+        bool "Start a Cubean UART interface demo in app_main"
+        default n
+        help
+            When enabled, app_main() constructs and starts the
+            cubean_uart_interface component using the settings below, decodes the
+            received roaster frames into engineering units with
+            cubean_metric_handler and logs the bean temperature together with the
+            raw frame. Intended for bring-up and the QEMU + simulator flow
+            (`make sim-qemu`). The application keeps ownership of send timing; the
+            component only sends the frames it is given.
+
+    choice CUBEAN_UART_TRANSPORT
+        prompt "Transport"
+        depends on CUBEAN_UART_ENABLE_DEMO
+        default CUBEAN_UART_TRANSPORT_PINS
+        config CUBEAN_UART_TRANSPORT_PINS
+            bool "Hardware GPIO pins"
+        config CUBEAN_UART_TRANSPORT_SERIAL
+            bool "Serial port (QEMU, no pin mapping)"
+    endchoice
+
+    choice CUBEAN_UART_MODE
+        prompt "Operating mode"
+        default CUBEAN_UART_MODE_MONITOR
+        help
+            Full control: the ESP32 is the System Controller and drives the
+            roaster's Rx line (UART0: GPIO43 = TX, GPIO44 = RX). Monitor only:
+            the factory control panel stays connected to the HW Control and the
+            ESP32 only listens. In both modes GPIO44 is the roaster's incoming
+            data line (UART0 RX); GPIO43 is either the panel's Tx tap (UART1 RX,
+            monitor only) or the CuLink TX line to the roaster's Rx (full
+            control).
+        config CUBEAN_UART_MODE_FULL_CONTROL
+            bool "Full control (UART0 GPIO43 = TX, GPIO44 = RX)"
+        config CUBEAN_UART_MODE_MONITOR
+            bool "Monitor only (roaster RX GPIO44, panel RX GPIO43)"
+    endchoice
+
+    config CUBEAN_UART_TX_GPIO
+        int "Roaster TX GPIO (full-control mode)"
+        range 0 48
+        default 43
+        help
+            GPIO driven as the ESP32 TX line to the roaster's Rx pin in
+            full-control mode (default GPIO43). In monitor-only mode this line
+            is not assigned; the ESP32 never drives the roaster/panel buses.
+
+    config CUBEAN_UART_RX_GPIO
+        int "Roaster incoming data (RX) GPIO"
+        range 0 48
+        default 44
+        help
+            GPIO used as the ESP32 RX line that receives the roaster's Tx stream
+            in both operating modes (behind the 1 kΩ / 1.8 kΩ divider). Defaults
+            to the ESP32-S3 UART0 RX pin, GPIO44.
+
+    config CUBEAN_UART_PANEL_RX_GPIO
+        int "Panel RX GPIO"
+        depends on CUBEAN_UART_MODE_MONITOR
+        range 0 48
+        default 43
+        help
+            GPIO used for the monitor-only UART1 RX line that taps the factory
+            control panel's Tx pin (behind a 1 kΩ / 1.8 kΩ divider). Defaults to
+            GPIO43, the shared Roaster Rx / Panel Tx node on the CuLink carrier;
+            in full-control mode that same pin is the CuLink TX line.
+
+    config CUBEAN_UART_PANEL_PORT
+        int "Panel UART port number"
+        depends on CUBEAN_UART_MODE_MONITOR
+        range 0 2
+        default 1
+        help
+            ESP32-S3 UART controller used for the panel RX line in monitor-only
+            mode. Must differ from the roaster UART port above.
+
+    config CUBEAN_UART_PORT
+        int "UART port number"
+        range 0 2
+        default 0
+        help
+            ESP32-S3 UART controller to use (0, 1 or 2). Hardware defaults to
+            UART0 (GPIO43/44). QEMU's `-serial unix:...` chardev maps to UART1,
+            which sdkconfig.qemu.defaults selects.
+
+    config CUBEAN_UART_BAUD_RATE
+        int "Baud rate"
+        default 9600
+        help
+            Roaster protocol default is 9600 baud.
+
+    choice CUBEAN_UART_PARITY
+        prompt "Parity"
+        depends on CUBEAN_UART_ENABLE_DEMO
+        default CUBEAN_UART_PARITY_NONE
+        config CUBEAN_UART_PARITY_NONE
+            bool "None"
+        config CUBEAN_UART_PARITY_EVEN
+            bool "Even"
+        config CUBEAN_UART_PARITY_ODD
+            bool "Odd"
+    endchoice
+
+    choice CUBEAN_UART_STOP_BITS
+        prompt "Stop bits"
+        depends on CUBEAN_UART_ENABLE_DEMO
+        default CUBEAN_UART_STOP_BITS_1
+        config CUBEAN_UART_STOP_BITS_1
+            bool "1"
+        config CUBEAN_UART_STOP_BITS_1_5
+            bool "1.5"
+        config CUBEAN_UART_STOP_BITS_2
+            bool "2"
+    endchoice
+
+endmenu

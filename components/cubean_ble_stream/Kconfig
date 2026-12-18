@@ -1,0 +1,45 @@
+menu "Cubean BLE TC4 stream (HiBean/Artisan)"
+
+    config CUBEAN_BLE_ENABLE
+        bool "Start the BLE/TC4-HiBean bridge in app_main"
+        depends on BT_ENABLED && BT_NIMBLE_ENABLED
+        default y
+        help
+            When enabled, app_main() starts the Cubean UART interface, the Nordic
+            UART Service (NUS) BLE server and the TC4/HiBean bridge that connects
+            them. HiBean / Artisan (TC4 mode) connect over the reference NUS UUIDs
+            and exchange the TC4 ASCII status and command lines.
+
+            Bluetooth must be enabled (Component config -> Bluetooth) with the
+            NimBLE host selected. This option is unavailable in the QEMU build,
+            which does not emulate Bluetooth. Enabled by default when Bluetooth
+            is available; disable it here to keep the firmware BLE-only-idle.
+
+    config CUBEAN_BLE_DEVICE_NAME
+        string "BLE device name"
+        depends on CUBEAN_BLE_ENABLE
+        default "CUBEAN_ESP32"
+        help
+            GAP device name advertised over BLE.
+
+    config CUBEAN_BLE_PREFERRED_MTU
+        int "Preferred ATT MTU"
+        depends on CUBEAN_BLE_ENABLE
+        range 23 517
+        default 158
+        help
+            Requested ATT MTU. Notifications are chunked to (MTU - 3) bytes.
+            Matches the reference firmware's bleMtu default.
+
+    config CUBEAN_BLE_STREAM_INTERVAL_MS
+        int "Status push interval (ms, 0 = polled READ only)"
+        depends on CUBEAN_BLE_ENABLE
+        range 0 10000
+        default 0
+        help
+            HiBean/Artisan normally write READ to poll a status line. Set a
+            non-zero interval to additionally push a status line at that period
+            (the reference firmware's telemetry cadence is 200 ms). 0 keeps the
+            strictly polled behaviour of the reference.
+
+endmenu

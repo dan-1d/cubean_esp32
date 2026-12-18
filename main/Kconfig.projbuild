@@ -1,0 +1,153 @@
+# Project-level (top of menuconfig) configuration for the Cubean firmware.
+#
+# The on-device roast simulator is app wiring, not a component feature: it
+# selects Transport::Mock in main/cubean_bridge_demo.cpp and feeds whichever
+# host transports (BLE and/or direct USB-Serial) are enabled. It therefore
+# lives here instead of in components/cubean_ble_stream/Kconfig.
+
+menu "Cubean board"
+
+    choice CUBEAN_BOARD
+        prompt "Target board"
+        default CUBEAN_BOARD_S3_ZERO
+        help
+            Selects the physical ESP32-S3 board. The choice only supplies the
+            per-board defaults for the status LED, curve button and roaster UART
+            GPIOs; every pin stays individually overridable in its own menu
+            (Cubean status LED, Cubean curve button, Cubean UART interface).
+
+            All supported boards share the same ESP32-S3 target, the native
+            USB-Serial/JTAG host link (GPIO19/20) and the UART controllers, so
+            only the pinout (and the on-board LEDs/buttons) differ.
+
+        config CUBEAN_BOARD_S3_ZERO
+            bool "Waveshare ESP32-S3-Zero"
+            help
+                Single WS2812 RGB LED on GPIO21 and a BOOT/"B" button on GPIO0.
+
+        config CUBEAN_BOARD_S3_DEVKITC1
+            bool "Espressif ESP32-S3-DevKitC-1"
+            help
+                Single WS2812 RGB LED (GPIO38 on v1.1, GPIO48 on v1.0 - see the
+                revision choice below) and a BOOT button on GPIO0. The on-board
+                USB-to-UART bridge sits on GPIO43/44, so keep that in mind when
+                wiring the roaster UART.
+
+        config CUBEAN_BOARD_CUSTOM
+            bool "Custom / other ESP32-S3 board"
+            help
+                Keeps the generic defaults; set the status LED, button and UART
+                GPIOs explicitly for the board you are using.
+    endchoice
+
+    choice CUBEAN_DEVKITC1_REVISION
+        prompt "ESP32-S3-DevKitC-1 revision"
+        depends on CUBEAN_BOARD_S3_DEVKITC1
+        default CUBEAN_DEVKITC1_V11
+        help
+            The addressable RGB LED moved between board revisions: v1.1 drives
+            it from GPIO38, the initial v1.0 from GPIO48. Pick the revision
+            printed on the board so the status LED pin default is correct.
+            CUBEAN_STATUS_LED_GPIO stays overridable either way.
+
+        config CUBEAN_DEVKITC1_V11
+            bool "v1.1 (RGB LED on GPIO38)"
+        config CUBEAN_DEVKITC1_V10
+            bool "v1.0 (RGB LED on GPIO48)"
+    endchoice
+
+    config CUBEAN_BOARD_NAME
+        string
+        default "Waveshare ESP32-S3-Zero" if CUBEAN_BOARD_S3_ZERO
+        default "Espressif ESP32-S3-DevKitC-1 v1.0" if CUBEAN_DEVKITC1_V10
+        default "Espressif ESP32-S3-DevKitC-1 v1.1" if CUBEAN_DEVKITC1_V11
+        default "Espressif ESP32-S3-DevKitC-1" if CUBEAN_BOARD_S3_DEVKITC1
+        default "custom ESP32-S3 board" if CUBEAN_BOARD_CUSTOM
+        default "ESP32-S3"
+        help
+            Informational board name, derived from the board choice and
+            printed in the boot log. Not user-editable.
+
+endmenu
+
+menu "Cubean roast simulator (synthetic roaster)"
+
+    config CUBEAN_ROASTSIM_ENABLE
+        bool "Use the on-device roast simulator (no roaster UART)"
+        depends on CUBEAN_BLE_ENABLE || CUBEAN_USB_SERIAL_ENABLE
+        default n
+        help
+            Runs the TC4 bridge on synthetic roaster status frames instead of
+            the Cubean UART. The UART0 peripheral and its GPIOs (GPIO43/44 on
+            the ESP32-S3) are never touched, so the host transports (BLE and/or
+            direct USB-Serial) are decoupled from the roaster link. Use this to
+            verify that a BLE scanner / HiBean / Artisan can discover the
+            device and read a moving bean temperature without the roaster
+            connected. Temperature readings are a fixed simulated profile, not
+            measurements.
+
+            Disabled by default. The sdkconfig.roastsim.defaults overlay enables
+            it for the simulated-roaster (`make build-roastersim`) build so a
+            freshly configured build advertises and serves synthetic TC4 data
+            out of the box; production leaves it off to use the real roaster
+            UART on GPIO43/44.
+
+    config CUBEAN_ROASTSIM_INTERVAL_MS
+        int "Roast simulator frame interval (ms)"
+        depends on CUBEAN_ROASTSIM_ENABLE
+        range 20 10000
+        default 200
+        help
+            Period between synthetic roaster status frames. This only sets the
+            mock roaster's frame cadence; the TC4 status line is still polled by
+            HiBean/Artisan unless CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS opts into
+            streaming, so the simulator matches the production (real roaster)
+            behaviour.
+
+    choice CUBEAN_ROASTSIM_PROFILE
+        prompt "Roast simulator temperature profile"
+        depends on CUBEAN_ROASTSIM_ENABLE
+        default CUBEAN_ROASTSIM_PROFILE_FULL_ROAST
+        help
+            The simulated roaster emits both roaster status frames and
+            factory-panel control frames. The panel frame carries the LOW/HIGH
+            ADC family nibble, so the firmware's normal MetricHandler decodes
+            the temperature exactly as it would on the real link.
+
+        config CUBEAN_ROASTSIM_PROFILE_FULL_ROAST
+            bool "Full roast (16 -> 180 -> 70 -> 110 -> 160 -> 194 -> 130 C with heat/fan)"
+        config CUBEAN_ROASTSIM_PROFILE_NORMAL_PREHEAT
+            bool "Normal preheat (16 C -> 180 C)"
+        config CUBEAN_ROASTSIM_PROFILE_HOT_START
+            bool "Hot start (90 C -> 180 C)"
+        config CUBEAN_ROASTSIM_PROFILE_DROP
+            bool "Drop (190 C -> 60 C)"
+        config CUBEAN_ROASTSIM_PROFILE_HOT_CHARGE
+            bool "Hot charge (180 C -> 70 C -> 150 C)"
+        config CUBEAN_ROASTSIM_PROFILE_LEGACY_RAMP
+            bool "Legacy ping-pong ramp (80 C -> 260 C)"
+    endchoice
+
+    config CUBEAN_ROASTSIM_RATE_DECI_C_PER_S
+        int "Simulated temperature rate (0.1 C/s)"
+        depends on CUBEAN_ROASTSIM_ENABLE
+        range 1 200
+        default 50
+        help
+            Maximum simulated temperature change, in tenths of a degree per
+            second, for the ramp scenarios (normal preheat, hot start, drop,
+            hot charge). At the default 200 ms frame interval 50 (5.0 C/s)
+            gives at most 1 C per frame. The full-roast profile ignores this
+            and follows its own keyframe timeline.
+
+    config CUBEAN_ROASTSIM_EMIT_PANEL
+        bool "Emit synthetic factory-panel control frames"
+        depends on CUBEAN_ROASTSIM_ENABLE
+        default y
+        help
+            Publish controller -> roaster panel frames alongside the roaster
+            status frames. Their [7] family nibble selects the LOW or HIGH
+            temperature curve in the firmware. Leave enabled; only disable it
+            to exercise the automatic (panel-less) curve selection.
+
+endmenu

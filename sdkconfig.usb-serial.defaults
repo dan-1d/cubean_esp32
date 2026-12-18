@@ -1,0 +1,23 @@
+# Direct USB-Serial TC4 build defaults (Artisan over the native USB port).
+#
+# The ESP32-S3 native USB-Serial/JTAG peripheral (GPIO19/20) carries TC4 ASCII to
+# Artisan directly, and the roaster link uses UART0 (GPIO44 = roaster RX, plus
+# the panel tap on GPIO43 in monitor-only mode). Because both links occupy the
+# interfaces that would otherwise host the log console, the console must be
+# disabled here.
+#
+# Combine with the project defaults:
+#   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.usb-serial.defaults" ...
+# See docs/usb_serial_artisan.md.
+
+# Start the direct USB-Serial/JTAG TC4 bridge from app_main.
+CONFIG_CUBEAN_USB_SERIAL_ENABLE=y
+
+# The USB path is not a BLE path; keep the BLE bridge off unless you want both.
+# CONFIG_CUBEAN_BLE_ENABLE is not set
+
+# Console: UART0 is the roaster link and USB-Serial/JTAG is the TC4 host link, so
+# no console endpoint is available. The usb_serial_jtag driver also cannot be
+# installed while the USB console is active.
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

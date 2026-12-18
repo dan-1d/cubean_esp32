@@ -1,0 +1,46 @@
+menu "Cubean USB-Serial TC4 (direct to host)"
+
+    config CUBEAN_USB_SERIAL_ENABLE
+        bool "Start the direct USB-Serial/JTAG TC4 bridge in app_main"
+        depends on SOC_USB_SERIAL_JTAG_SUPPORTED
+        depends on !ESP_CONSOLE_USB_SERIAL_JTAG && !ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG
+        default y
+        help
+            When enabled, app_main() starts the direct USB-Serial/JTAG TC4
+            transport. Artisan Scope opens the ESP32-S3's USB port (/dev/ttyACM0
+            or a COM port) directly in TC4 mode and exchanges the TC4 ASCII lines
+            ("0,-1.0,BT,heat,fan", READ, CHAN, OT1, ...).
+
+            This is the "TC4-style via USB serial direct to host computer" path.
+            It runs at the same time as the BLE Nordic UART Service: both
+            transports share one roaster link and one bridge, so a host on USB
+            (Artisan) and a host on BLE (HiBean) see the same data and command
+            state. Enabling USB does not require disabling BLE.
+
+            The USB-Serial/JTAG peripheral shares GPIO19/20 with the ROM/USB
+            console, so the console must not be on it: select
+            Component config -> ESP System Settings -> Channel for console output
+            -> UART0 (or None). A build that also puts the real roaster on
+            UART0/GPIO43-44 must move the console off UART0 as well, or the log
+            text would corrupt the roaster frames (the default dummy-source
+            build does not use UART0 for the roaster, so the UART0 console is
+            fine there).
+
+    config CUBEAN_USB_SERIAL_RX_BUFFER_SIZE
+        int "USB-Serial/JTAG RX buffer size (bytes)"
+        depends on CUBEAN_USB_SERIAL_ENABLE
+        range 256 16384
+        default 1024
+        help
+            Driver RX ring-buffer size. Inbound TC4 command lines are short, so
+            1024 bytes is ample.
+
+    config CUBEAN_USB_SERIAL_TX_BUFFER_SIZE
+        int "USB-Serial/JTAG TX buffer size (bytes)"
+        depends on CUBEAN_USB_SERIAL_ENABLE
+        range 256 16384
+        default 1024
+        help
+            Driver TX ring-buffer size for outgoing TC4 status lines.
+
+endmenu

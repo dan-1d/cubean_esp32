@@ -1,0 +1,40 @@
+# Production firmware defaults: real roaster UART -> BLE + USB-Serial, no simulator.
+#
+# This is combined with sdkconfig.defaults to seed a dedicated build tree:
+#   cmake -B build-production -G Ninja -DIDF_TARGET=esp32s3 \
+#     -DSDKCONFIG=sdkconfig.production \
+#     -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.production.defaults"
+# or, via the wrapper, `make production` / `make prod-flash`.
+#
+# Unlike the simulated-roaster defaults, the roaster link is the real UART0
+# (GPIO44 = roaster RX), not Transport::Mock, so the TC4 bridge forwards actual
+# measurements to the BLE (HiBean) and USB-Serial (Artisan) hosts.
+
+# Use the real roaster UART. The on-device roast simulator is intentionally left
+# off: this build combines sdkconfig.defaults with this file only (not
+# sdkconfig.roastsim.defaults), so CUBEAN_ROASTSIM_ENABLE keeps its default n and
+# main/cubean_bridge_demo.cpp selects Transport::Pins instead of the mock source.
+# CONFIG_CUBEAN_ROASTSIM_ENABLE is not set
+
+# Keep the factory panel in control: the ESP32 only taps the roaster status
+# stream (UART0 RX, GPIO44) and the panel command stream (UART1 RX, GPIO43) and
+# forwards decoded status to the hosts. No TX is driven; host commands are
+# acknowledged but not sent to the roaster.
+CONFIG_CUBEAN_UART_MODE_MONITOR=y
+
+# Host transports: BLE Nordic UART Service (HiBean) and direct USB-Serial/JTAG
+# (Artisan). Both attach to the one TC4 bridge.
+CONFIG_CUBEAN_BLE_ENABLE=y
+CONFIG_CUBEAN_USB_SERIAL_ENABLE=y
+
+# UART0 carries the roaster frames and USB-Serial/JTAG carries the TC4 host
+# link, so no console endpoint is left. This is also a hard dependency of
+# CONFIG_CUBEAN_USB_SERIAL_ENABLE. (Mirrors sdkconfig.usb-serial.defaults.)
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# WS2812 roaster status LED (RMT), GPIO from the board preset. Enabled in
+# production builds.
+CONFIG_CUBEAN_STATUS_LED_ENABLE=y
+CONFIG_CUBEAN_STATUS_LED_PERIOD_MS=2000
+CONFIG_CUBEAN_STATUS_LED_FLASH_MS=200

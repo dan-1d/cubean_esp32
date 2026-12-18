@@ -8,31 +8,90 @@ services:
       target: dev
       args:
         IDF_VERSION: ${IDF_VERSION:-v6.1.1}
-        USER_UID: ${UID:-1000}
-        USER_GID: ${GID:-1000}
+        # The Makefile exports the host ids (compose's ${UID:-1000} fallback is
+        # wrong on hosts with another id: UID/GID are never exported by sh).
+        USER_UID: ${HOST_UID:-1000}
+        USER_GID: ${HOST_GID:-1000}
+        # Set INSTALL_DEV_EXTRAS=0 for a leaner image (no clang/jq/vim/usbutils).
+        INSTALL_DEV_EXTRAS: ${INSTALL_DEV_EXTRAS:-1}
     image: cubean-esp32-idf:${IDF_VERSION:-v6.1.1}
     working_dir: /project
     tty: true
     stdin_open: true
     environment:
-      IDF_GIT_SAFE_DIR: /project
       CCACHE_DIR: /home/dev/.ccache
     volumes:
       - .:/project
       - ccache:/home/dev/.ccache
-    group_add:
-      - dialout
 
-  # Same environment plus the roaster's USB-serial/JTAG device, for
-  # `idf.py flash` and `idf.py monitor`.
-  #   docker compose --profile flash run --rm flash idf.py -p /dev/ttyACM0 flash monitor
+  # Build the Rust utilities/artisan_ble_to_websocket_bridge bridge for Linux and Windows x64.
+  #   docker compose run --rm bridge cargo test --locked
+  #   docker compose run --rm bridge cargo build --release --locked
+  #   docker compose run --rm -e RUSTFLAGS="-C target-feature=+crt-static" \
+  #     bridge cargo xwin build --release --locked --target x86_64-pc-windows-msvc
+  # The Makefile wraps these as `make bridge-test`, `make bridge-build-linux`
+  # and `make bridge-build-windows` (see utilities/artisan_ble_to_websocket_bridge/Dockerfile).
+  bridge:
+    build:
+      context: .
+      dockerfile: utilities/artisan_ble_to_websocket_bridge/Dockerfile
+      target: dev
+      args:
+        USER_UID: ${HOST_UID:-1000}
+        USER_GID: ${HOST_GID:-1000}
+    image: cubean-artisan-ble-to-websocket-bridge:latest
+    working_dir: /project/utilities/artisan_ble_to_websocket_bridge
+    tty: true
+    stdin_open: true
+    environment:
+      CARGO_HOME: /home/dev/.cargo
+      XWIN_CACHE_DIR: /home/dev/.cache/xwin
+      XWIN_ARCH: x86_64
+    volumes:
+      - .:/project
+      - cargo:/home/dev/.cargo
+      - xwin:/home/dev/.cache/xwin
+
+  # Flash / monitor the roaster over its USB-serial/JTAG port.
+  #   docker compose --profile flash run --rm flash python -m esptool \
+  #     --chip esp32s3 --port /dev/ttyACM0 write-flash @flash_args
+  #
+  # This service does *not* extend `idf`: flashing only needs esptool and the
+  # serial monitor, so the "flash" Dockerfile stage is used instead of the
+  # ~9 GB build image. The engine running it must be able to see the host USB
+  # device; Docker Desktop's engine lives in a VM where /dev/ttyACM0 does not
+  # exist, hence the Makefile's device targets use the native engine.
   flash:
-    extends:
-      service: idf
     profiles:
       - flash
+    build:
+      context: .
+      target: flash
+      args:
+        ESPTOOL_VERSION: ${ESPTOOL_VERSION:-5.6.0}
+        ESP_IDF_MONITOR_VERSION: ${ESP_IDF_MONITOR_VERSION:-1.10.0}
+    image: cubean-esp32-flasher:${IDF_VERSION:-v6.1.1}
+    # Same directory `idf.py flash` works from: resolves @flash_args and the ELF.
+    working_dir: /project/${BUILD_DIR:-build}
+    user: ${HOST_UID:-1000}:${HOST_GID:-1000}
+    tty: true
+    stdin_open: true
+    environment:
+      HOME: /tmp
+    volumes:
+      # Read-only: flashing/monitoring only read @flash_args and the ELF, so the
+      # device engine never needs write access to the host tree.
+      - .:/project:ro
     devices:
       - ${PORT:-/dev/ttyACM0}:${PORT:-/dev/ttyACM0}
+    group_add:
+      # The node keeps the gid that owns ${PORT} on the host (plugdev/46 on
+      # Debian/Ubuntu, dialout/20 elsewhere); without it the non-root user in
+      # this image gets EACCES.
+      - ${DEVICE_GID:-20}
 
 volumes:
   ccache:
+  # Cargo registry/git cache and cargo-xwin MSVC CRT/SDK cache for the bridge.
+  cargo:
+  xwin:

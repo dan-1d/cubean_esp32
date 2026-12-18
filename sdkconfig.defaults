@@ -4,3 +4,51 @@
 # (an existing sdkconfig or the IDF_TARGET environment variable still wins).
 # `make set-target TARGET=esp32s3` regenerates sdkconfig from these defaults.
 CONFIG_IDF_TARGET="esp32s3"
+
+# Operate as a passive tap on the factory control panel by default: both UART
+# lines are inputs and the ESP32 never drives the roaster/panel buses. Select
+# full control in `make menuconfig` -> Cubean UART interface -> Operating mode.
+# GPIO44 always receives the roaster's Tx stream (UART0 RX); GPIO43 is the panel
+# Tx tap (UART1 RX) in monitor-only mode and the roaster TX line in full control.
+CONFIG_CUBEAN_UART_MODE_MONITOR=y
+
+# Bluetooth LE (NimBLE host) powers the Nordic UART Service used by HiBean /
+# Artisan in TC4 mode. The BLE bridge is started from app_main by default.
+# QEMU does not emulate Bluetooth; sdkconfig.qemu.defaults turns this back off
+# for the emulated build. The simulated-roaster build feeds this transport from
+# sdkconfig.roastsim.defaults; the production build feeds it from the real
+# roaster UART.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+CONFIG_BT_NIMBLE_GATT_SERVER=y
+CONFIG_CUBEAN_BLE_ENABLE=y
+
+# Direct USB-Serial/JTAG TC4 link to the host computer (Artisan). It runs at the
+# same time as the BLE path: both share one roaster link and one bridge, so a
+# USB host (Artisan) and a BLE host (HiBean) see the same data and command state.
+# The USB-Serial/JTAG port (GPIO19/20) carries TC4, not logs.
+CONFIG_CUBEAN_USB_SERIAL_ENABLE=y
+# Real-roaster stream mode: 0 = polled (HiBean writes READ); set non-zero to
+# also push status lines. The roast simulator always pushes at
+# CUBEAN_ROASTSIM_INTERVAL_MS instead.
+CONFIG_CUBEAN_BLE_STREAM_INTERVAL_MS=0
+
+# Serial console: UART0 (GPIO43/44). The USB-Serial/JTAG port (GPIO19/20) is the
+# direct-to-host TC4 link, so it cannot also be the console mirror. The simulated
+# roaster leaves UART0 free, so logs can stay on UART0 for `make build-roastersim`.
+# A build that puts the real roaster on UART0 (production) must move the console
+# off UART0 (see sdkconfig.production.defaults / sdkconfig.usb-serial.defaults).
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# Roaster status LED: one WS2812 driven by RMT, on the GPIO selected by the
+# board preset (GPIO21 on the ESP32-S3-Zero, GPIO38 on the DevKitC-1 v1.1).
+# The LED is steady purple at boot and flashes roaster/BLE/Artisan activity in
+# 200 ms slots inside a 2000 ms period. Disabled in sdkconfig.qemu.defaults
+# because QEMU does not emulate the GPIO/RMT path.
+CONFIG_CUBEAN_STATUS_LED_ENABLE=y
+CONFIG_CUBEAN_STATUS_LED_PERIOD_MS=2000
+CONFIG_CUBEAN_STATUS_LED_FLASH_MS=200
+

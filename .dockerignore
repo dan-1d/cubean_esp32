@@ -1,9 +1,21 @@
 .git
 .gitignore
 build
+build-qemu
+build-production
 managed_components
 sdkconfig
 sdkconfig.old
+sdkconfig.qemu
+sdkconfig.qemu.old
+sdkconfig.production
+sdkconfig.production.old
+build-s3-*
+build-production-s3-*
+sdkconfig.s3-*
+sdkconfig.production.s3-*
+sdkconfig.usb-serial
+sdkconfig.usb-serial.old
 dependencies.lock
 .ccache
 **/__pycache__
@@ -11,3 +23,7 @@ dependencies.lock
 *.bin
 *.elf
 *.map
+
+# Rust build output / packaged Windows release (artisan_ble_to_websocket_bridge)
+utilities/artisan_ble_to_websocket_bridge/target
+utilities/artisan_ble_to_websocket_bridge/dist

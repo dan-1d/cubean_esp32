@@ -1,0 +1,13 @@
+# Board preset: Waveshare ESP32-S3-Zero (the default board).
+#
+# Combine with the shared project defaults and a build flavor, e.g.
+#   SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board-s3-zero.defaults;sdkconfig.roastsim.defaults"
+# or via the Makefile, which appends this file automatically:
+#   make build-roastersim BOARD=s3-zero
+#
+# The board choice only supplies per-board defaults for the status LED, curve
+# button and roaster UART GPIOs. Every pin stays overridable in menuconfig
+# (Cubean status LED, Cubean curve button, Cubean UART interface).
+CONFIG_CUBEAN_BOARD_S3_ZERO=y
+# CONFIG_CUBEAN_BOARD_S3_DEVKITC1 is not set
+# CONFIG_CUBEAN_BOARD_CUSTOM is not set

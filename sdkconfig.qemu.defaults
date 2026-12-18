@@ -1,0 +1,47 @@
+# Additional ESP-IDF defaults for running the firmware in QEMU.
+#
+# QEMU does not emulate the ESP32-S3 USB-Serial-JTAG peripheral. With the
+# secondary USB-Serial-JTAG console enabled (the hardware default), startup
+# runs usb_serial_jtag_conn_status_init(), which waits for BBPLL calibration
+# that QEMU never completes, so the boot hangs before app_main().
+#
+# Keep this out of sdkconfig.defaults: on real hardware the USB-Serial-JTAG
+# secondary console is what mirrors UART0 logs to /dev/ttyACM0 for `make
+# monitor`, so it must stay enabled there. `make qemu` picks this file up via
+# a separate QEMU build directory (see the Makefile).
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# Exercise the cubean_uart_interface component under QEMU: start the demo from
+# app_main and use the serial-port transport (the emulated UART is bound to a
+# chardev, so no GPIO pin mapping is performed).
+CONFIG_CUBEAN_UART_ENABLE_DEMO=y
+CONFIG_CUBEAN_UART_TRANSPORT_SERIAL=y
+CONFIG_CUBEAN_UART_MODE_MONITOR=y
+CONFIG_CUBEAN_UART_PORT=1
+# Panel UART must differ from the roaster UART; UART1 is the simulator's chardev,
+# so the emulated panel tap stays on UART2.
+CONFIG_CUBEAN_UART_PANEL_PORT=2
+
+# QEMU does not emulate the Bluetooth controller/host. Keep Bluetooth off so the
+# sdkconfig.defaults BT settings do not leak into the emulated build; the
+# BLE stream component then compiles its stub implementation. Disable the BLE
+# features explicitly too: sdkconfig.defaults enables them, and they depend on
+# Bluetooth, so leaving them set would raise Kconfig dependency warnings.
+# The roast simulator is also off (its Kconfig default is n and this build does
+# not include sdkconfig.roastsim.defaults), so the emulated UART demo below is
+# the only data source.
+# CONFIG_BT_ENABLED is not set
+# CONFIG_CUBEAN_BLE_ENABLE is not set
+# CONFIG_CUBEAN_ROASTSIM_ENABLE is not set
+
+# QEMU does not emulate the USB-Serial/JTAG peripheral either, and the emulated
+# run uses only the UART demo + simulator. Keep the direct USB TC4 transport off
+# so app_main does not try to install its driver under QEMU.
+# CONFIG_CUBEAN_USB_SERIAL_ENABLE is not set
+
+# QEMU does not emulate the GPIO matrix or the RMT peripheral, so the WS2812
+# status LED cannot be driven there. Keep the app helper on its disabled path.
+# CONFIG_CUBEAN_STATUS_LED_ENABLE is not set
+
+# QEMU does not emulate the GPIO matrix, so the curve button cannot be read.
+# CONFIG_CUBEAN_CURVE_BUTTON_ENABLE is not set

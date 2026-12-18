@@ -1,8 +1,11 @@
 # ESP-IDF build output
 build/
+build-qemu/
 managed_components/
 sdkconfig
 sdkconfig.old
+sdkconfig.qemu
+sdkconfig.qemu.old
 *.bin
 *.elf
 *.map
@@ -16,3 +19,23 @@ sdkconfig.old
 .vscode/
 .idea/
 .DS_Store
+
+# Production build tree / generated config
+build-production/
+sdkconfig.production
+sdkconfig.production.old
+
+# Per-board build trees / generated config (BOARD=s3-devkitc1, ...)
+build-s3-*/
+build-production-s3-*/
+sdkconfig.s3-*
+sdkconfig.production.s3-*
+
+# Rust build output
+target/
+
+# Packaged Windows release (rebuild with package_windows.sh)
+utilities/artisan_ble_to_websocket_bridge/dist/
+
+# Private Artisan Logs
+artisan_config/logs
