@@ -1,7 +1,9 @@
-# CuLink TC4 WebSocket bridge - Artisan 5 machine profile.
-# Qt QSettings INI format. Install by copying the CuLink folder into
+# Skywalker Cubean serial - Artisan 5 machine profile (minimal).
+# Qt QSettings INI format. Install by copying the "Skywalker Cubean" folder into
 # <Artisan installation>/Machines/ and selecting it from the Machines menu.
-# Do NOT load this via File -> Load Settings (that path requires a Mode key).
+# Do NOT load this via File -> Load Settings (that path requires a Mode key,
+# which machine profiles intentionally omit).
+# Serial-transport counterpart to cubean_websocket.aset.
 
 controlsflags=1, 1, 1
 readingslcdsflags=0, 1, 1
@@ -13,46 +15,41 @@ BTlcd=true
 [General]
 Delay=1000
 Oversampling=false
-roastertype_setup=CuLink TC4 WebSocket
+roastertype_setup=SkyWalker Cubean - serial
 roastersize_setup_default=0.3
 roastersize_setup=0.3
 roasterheating_setup_default=3
 roasterheating_setup=3
 
 [Device]
-id=111
+id=19
 
+# Main serial port for the Cubean. The COM port is machine-specific; adjust
+# comport to match your host.
+[SerialPort]
+baudrate=115200
+bytesize=8
+comport=COM7
+parity=N
+stopbits=1
+timeout=0.8
+
+# One entry per extra device (see [ExtraDev]). Artisan's sampling loop requires
+# len(extradevices) == len(ExtraComm.*); a missing entry raises
+# "extra devices lengths don't match" on connect.
 [ExtraComm]
-extrabaudrate=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\b\0\x39\0\x36\0\x30\0\x30)
-extrabytesize=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x2\0\x38)
+extrabaudrate=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0K\0)
+extrabytesize=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\b)
 extracomport=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\b\0\x43\0O\0M\0\x31)
 extraparity=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x2\0N)
-extrastopbits=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x2\0\x31)
-extratimeout=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x2\0\x31)
+extrastopbits=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x1)
+extratimeout=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x6?\xe0\0\0\0\0\0\0)
 
-[WebSocket]
-host=127.0.0.1
-port=8765
-path=/
-compression=false
-connect_timeout=4
-request_timeout=0.5
-reconnect_interval=0.2
-id_node=id
-machine_node=roasterID
-machineID=0
-command_node=command
-data_node=data
-pushMessage_node=pushMessage
-request_data_command=getData
-channel_nodes=beanTemp, ambientTemp, heat, air, , , , , , 
-channel_modes=1, 1, 0, 0, 0, 0, 0, 0, 0, 0
-channel_requests=, , getData, getData, , , , , , 
-
+# Extra device 28 provides Heat and Air as extra channels.
 [ExtraDev]
 extradevicecolor1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x35\0\x64\0\x30\0\x30)
 extradevicecolor2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x39\0\x39\0\x63\0\x39)
-extradevices=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x6\0\x31\0\x31\0\x32)
+extradevices=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\x2\0\0\0\x1c)
 extraname1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\b\0H\0\x65\0\x61\0t)
 extraname2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\x6\0\x41\0i\0r)
 extraCurveVisibility1=true, true, true, true, true, true, true, true, true, true
@@ -72,6 +69,7 @@ minieventsflags=0, 0, 0
 eventsshowflag=1
 eventsGraphflag=1
 
+# Empty to remove stale custom buttons (e.g. the "Drum ON/OFF" rows).
 [ExtraEventButtons]
 extraeventsactions=
 extraeventsactionstrings=
@@ -104,11 +102,11 @@ eventquantifierSV=0, 0, 0, 0
 ModeTempSliders=C
 eventslidersflags=1, 1, 1
 slidervisibilities=1, 1, 0, 0
-eventsliderunits=%, %, , 
+eventsliderunits=%, %, ,
 eventslidercoarse=0, 0, 0, 0
 eventslidertemp=0, 0, 0, 0
 slideractions=0, 0, 0, 0
-slidercommands=, , , 
+slidercommands=, , ,
 
 [MachineSetup]
 capacity=0.3

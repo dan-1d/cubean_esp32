@@ -1,0 +1,65 @@
+# Skywalker Cubean - common characteristics (loadable Artisan 5 settings file).
+# Qt QSettings INI format. Apply with File -> Load Settings (this path requires
+# the top-level Mode key below; machine profiles intentionally omit it).
+# Holds only machine-agnostic common characteristics: colors, ET/BT curve + LCD
+# flags, event types, sliders, quantifiers, Style/glow, and machine size/heating
+# defaults. Device, serial-port and transport keys live in the machine profiles
+# under Machines/Skywalker Cubean/ (cubean_serial.aset, cubean_websocket.aset).
+
+controlsflags=1, 1, 1
+readingslcdsflags=0, 1, 1
+ETcurve=false
+ETlcd=false
+BTcurve=true
+BTlcd=true
+
+[General]
+Mode=C
+roastersize_setup=0.3
+roastersize_setup_default=0.3
+roasterheating_setup=3
+roasterheating_setup_default=3
+BTBColor=#ff0000
+BTBdeltaColor=#0000ff
+ETBColor=#58dc00
+ETBdeltaColor=#ffa500
+
+[ExtraDev]
+extradevicecolor1=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0#\0\x66\0\x66\0\x35\0\x64\0\x30\0\x30)
+extradevicecolor2=@Variant(\0\0\0\t\0\0\0\x1\0\0\0\n\0\0\0\xe\0#\0\x30\0\x30\0\x39\0\x39\0\x63\0\x39)
+
+[events]
+etypes=Heat, Air, Drum, Damper,
+showEtypes=false, false, false, false, false
+eventsbuttonflag=0
+minieventsflags=0, 0, 0
+eventsGraphflag=1
+EvalueColor=#a52a2a, #215fe5, #1aa39f, #3fb936
+EvalueTextColor=#ffffff, #ffffff, #ffffff, #ffffff
+
+[Style]
+glow=1
+
+[Quantifiers]
+clusterEventsFlag=false
+quantifieractive=1, 1, 0, 0
+quantifiersource=2, 3, 0, 0
+quantifiermin=0, 0, 0, 0
+quantifiermax=100, 100, 100, 100
+quantifiercoarse=0, 0, 0, 0
+eventquantifieraction=0, 0, 0, 0
+eventquantifierSV=0, 0, 0, 0
+
+[Sliders]
+ModeTempSliders=C
+eventslidersflags=1, 1, 1
+slidervisibilities=1, 1, 0, 0
+eventsliderunits=%, %, ,
+eventslidercoarse=0, 0, 0, 0
+eventslidertemp=0, 0, 0, 0
+slideractions=0, 0, 0, 0
+slidercommands=, , ,
+
+[MachineSetup]
+capacity=0.3
+heating_type=3
