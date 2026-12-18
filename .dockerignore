@@ -23,3 +23,7 @@ dependencies.lock
 *.bin
 *.elf
 *.map
+
+# Rust build output / packaged Windows release (artisan_ble_to_websocket_bridge)
+utilities/artisan_ble_to_websocket_bridge/target
+utilities/artisan_ble_to_websocket_bridge/dist

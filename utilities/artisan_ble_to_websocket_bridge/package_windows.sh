@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
 # Build the Windows bridge and stage everything needed on a Windows machine:
-#   dist/tc4-ws-bridge-win64/
-#     tc4-ws-bridge.exe
-#     Machines/CuLink/tc4_websocket.aset
+#   dist/artisan-ble-to-websocket-bridge-win64/
+#     artisan-ble-to-websocket-bridge.exe
+#     Machines/Skywalker Cubean/cubean_websocket.aset
 #     INSTALL-ARTISAN.txt
 #     README.md
 #     QUICKSTART.txt
-#   dist/tc4-ws-bridge-win64-v<version>.zip
+#   dist/artisan-ble-to-websocket-bridge-win64-v<version>.zip
 #
 # On Linux this uses cargo-xwin; on Windows (Git Bash/MSYS2) it uses cargo.
 # The exe is built with +crt-static so it needs no VC++ redistributable.
@@ -19,11 +19,15 @@ cd "$SCRIPT_DIR"
 TARGET="x86_64-pc-windows-msvc"
 VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)"
 VERSION="${VERSION:-0.0.0}"
-PACKAGE="tc4-ws-bridge-win64"
+PACKAGE="artisan-ble-to-websocket-bridge-win64"
 DIST="$SCRIPT_DIR/dist"
 STAGE="$DIST/$PACKAGE"
-EXE="$SCRIPT_DIR/target/$TARGET/release/tc4-ws-bridge.exe"
-PROFILE="$SCRIPT_DIR/artisan/Machines/CuLink/tc4_websocket.aset"
+EXE="$SCRIPT_DIR/target/$TARGET/release/artisan-ble-to-websocket-bridge.exe"
+# The Artisan machine profiles live in the repo-wide artisan_config tree, so the
+# bridge package ships the same "Skywalker Cubean" folder the firmware uses
+# (the file is cubean_websocket.aset here; cubean_serial.aset is the USB-serial
+# counterpart and is not part of the BLE/WebSocket bridge package).
+PROFILE="$SCRIPT_DIR/../../artisan_config/Machines/Skywalker Cubean/cubean_websocket.aset"
 VALIDATOR="$SCRIPT_DIR/artisan/validate_aset.py"
 
 mkdir -p "$DIST"
@@ -79,9 +83,9 @@ fi
 # Stage
 # ---------------------------------------------------------------------------
 rm -rf "$STAGE"
-mkdir -p "$STAGE/Machines/CuLink"
-cp "$EXE" "$STAGE/tc4-ws-bridge.exe"
-cp "$PROFILE" "$STAGE/Machines/CuLink/"
+mkdir -p "$STAGE/Machines/Skywalker Cubean"
+cp "$EXE" "$STAGE/artisan-ble-to-websocket-bridge.exe"
+cp "$PROFILE" "$STAGE/Machines/Skywalker Cubean/"
 cp "$SCRIPT_DIR/README.md" "$STAGE/README.md"
 
 cat > "$STAGE/INSTALL-ARTISAN.txt" <<'EOF'
@@ -93,14 +97,17 @@ It does NOT have a "Machines -> Import" command, and File -> Load Settings only
 accepts full settings files (they must contain a top-level "Mode" key).
 
 1. Locate the Artisan installation folder (the one containing artisan.exe).
-2. Copy the provided Machines\CuLink folder into <Artisan>\Machines\ so that
-   you end up with:
-       <Artisan>\Machines\CuLink\tc4_websocket.aset
+2. Copy the provided Machines\Skywalker Cubean folder into <Artisan>\Machines\
+   so that you end up with:
+       <Artisan>\Machines\Skywalker Cubean\cubean_websocket.aset
    Installing under C:\Program Files may require administrator rights.
 3. Restart Artisan.
 4. Open the Machines menu and choose:
-       CuLink -> tc4_websocket
-   (or "CuLink tc4_websocket" depending on the Artisan version).
+       Skywalker Cubean -> cubean websocket
+   Artisan renders each subfolder of Machines\ as a submenu (here "Skywalker
+   Cubean") and each .aset file name without the extension (here
+   "cubean websocket"); some versions show the entry as
+   "Skywalker Cubean cubean websocket".
 5. Verify under Config -> Device that the device is "WebSocket", and in the
    WebSocket tab: Host 127.0.0.1, Port 8765, Path /, Request command getData.
    You should also see the extra device "Heat/Air" and four event sliders whose
@@ -112,8 +119,9 @@ If you prefer to configure it manually, use the values in QUICKSTART.txt and the
 utility README; the profile is a convenience, not a requirement.
 
 NOTE ON UPDATING AN EARLIER PROFILE
-If you previously installed an older CuLink profile, replace the .aset file with
-this one and restart Artisan before selecting it again. This revision fixes:
+If you previously installed the older "Machines\CuLink\tc4_websocket.aset"
+profile, delete that CuLink folder and install this one instead, then restart
+Artisan before selecting the machine again. This revision fixes:
   - Controls/sliders/event-editor visibility after machine load
   - the Config -> Events "list index out of range" crash (showEtypes needs 5)
 The current profile defines exactly one extra device (112) and one matching
@@ -122,7 +130,8 @@ default three extra devices in place, which causes this error when connecting:
   ERROR: extra devices lengths don't match:
          Extra-Serial= 0 Extra-Devices= 3 Extra-Temp= 3
 If the error persists after reselecting the machine, open Artisan's
-Config -> Extra Devices dialog, press Reset, then select Machines -> CuLink again.
+Config -> Extra Devices dialog, press Reset, then select
+Machines -> Skywalker Cubean -> cubean websocket again.
 
 Do NOT use File -> Load Settings on this .aset file: as a machine profile it
 intentionally has no "Mode" key, which that path requires.
@@ -134,14 +143,15 @@ CuLink TC4 -> Artisan Scope WebSocket bridge (Windows)
 
 1. Copy this folder to the Windows PC and keep the files together.
 
-2. Run tc4-ws-bridge.exe (double-click, or from a terminal).
+2. Run artisan-ble-to-websocket-bridge.exe (double-click, or from a terminal).
    It prints something like:
      TC4 WebSocket bridge listening on ws://127.0.0.1:8765/
    Leave it running during the roast.
 
 3. Install the Artisan machine profile:
-     Copy Machines\CuLink into <Artisan installation>\Machines\
-     Restart Artisan, then choose Machines -> CuLink -> tc4_websocket.
+     Copy Machines\Skywalker Cubean into <Artisan installation>\Machines\
+     Restart Artisan, then choose
+       Machines -> Skywalker Cubean -> cubean websocket.
    See INSTALL-ARTISAN.txt for details and the manual fallback.
 
    The profile configures:
@@ -158,10 +168,10 @@ CuLink TC4 -> Artisan Scope WebSocket bridge (Windows)
      Machine               0.3 kg capacity, Electric heating
 
 4. If no BLE device is found, pass the address:
-     tc4-ws-bridge.exe --address F4:12:FA:11:22:33
+     artisan-ble-to-websocket-bridge.exe --address F4:12:FA:11:22:33
    To test Artisan without hardware:
-     tc4-ws-bridge.exe --dummy
-   Full options: tc4-ws-bridge.exe --help   (see also README.md)
+     artisan-ble-to-websocket-bridge.exe --dummy
+   Full options: artisan-ble-to-websocket-bridge.exe --help   (see also README.md)
 
 The executable is self-contained: no Python, .NET, or VC++ redistributable
 is required. Windows 10 1809+ or Windows 11 with a Bluetooth LE adapter.

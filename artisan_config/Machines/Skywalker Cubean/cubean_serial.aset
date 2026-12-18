@@ -24,12 +24,16 @@ roasterheating_setup=3
 [Device]
 id=19
 
-# Main serial port for the Cubean. The COM port is machine-specific; adjust
-# comport to match your host.
+# Serial link parameters for the Cubean. There is deliberately no `comport`
+# key here: Artisan reads [SerialPort] comport with the *current* port as its
+# default (settingsLoad: settings.value('comport', self.ser.comport)), so a
+# hardcoded COMx would overwrite every host's port when this machine profile is
+# loaded. Omitting it preserves whatever port the user picked via
+# Config -> Port... -> ET/BT (that Comm Port field is auto-populated from the OS
+# port list). Each host sets its own port there once; Artisan remembers it.
 [SerialPort]
 baudrate=115200
 bytesize=8
-comport=COM7
 parity=N
 stopbits=1
 timeout=0.8

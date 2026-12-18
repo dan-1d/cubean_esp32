@@ -1,4 +1,4 @@
-# tc4_ws_bridge
+# artisan_ble_to_websocket_bridge
 
 Rust bridge that exposes the CuLink ESP32's **TC4/HiBean stream over BLE
 (Nordic UART Service)** to [Artisan Scope](https://artisan-scope.org/) running as
@@ -9,7 +9,7 @@ it connects to `ws://<host>:<port>/<path>` and polls JSON. This program is the
 **WebSocket server** and the **BLE central** at the same time:
 
 ```
-CuLink ESP32 --BLE NUS (0,ET,BT,heat,fan)--> tc4-ws-bridge --ws://127.0.0.1:8765/--> Artisan
+CuLink ESP32 --BLE NUS (0,ET,BT,heat,fan)--> artisan-ble-to-websocket-bridge --ws://127.0.0.1:8765/--> Artisan
 ```
 
 No Python, no .NET, no virtual COM port driver, and no serial-pair software is
@@ -36,10 +36,10 @@ shipped alongside the exe.
 ### Linux (tests and `--dummy` mode)
 
 ```sh
-cd utilities/tc4_ws_bridge
+cd utilities/artisan_ble_to_websocket_bridge
 cargo test
 cargo build --release
-./target/release/tc4-ws-bridge --dummy
+./target/release/artisan-ble-to-websocket-bridge --dummy
 ```
 
 BLE input is compiled only for Windows (`#[cfg(windows)]`), so the Linux build
@@ -48,29 +48,58 @@ is for tests and the dummy source only.
 ### Windows (native)
 
 ```bat
-cd utilities\tc4_ws_bridge
+cd utilities\artisan_ble_to_websocket_bridge
 cargo build --release
-target\release\tc4-ws-bridge.exe
+target\release\artisan-ble-to-websocket-bridge.exe
 ```
 
 ### Cross-compile a Windows exe from Linux
 
 ```sh
-cd utilities/tc4_ws_bridge
+cd utilities/artisan_ble_to_websocket_bridge
 rustup target add x86_64-pc-windows-msvc
 python3 -m pip install --user cargo-xwin      # or: cargo install --locked cargo-xwin
 RUSTFLAGS="-C target-feature=+crt-static" \
   cargo xwin build --release --target x86_64-pc-windows-msvc
-# -> target/x86_64-pc-windows-msvc/release/tc4-ws-bridge.exe
+# -> target/x86_64-pc-windows-msvc/release/artisan-ble-to-websocket-bridge.exe
 ```
 
 `+crt-static` makes the runtime self-contained. Drop it if you accept a
 dependency on `vcruntime140.dll` (VC++ Redistributable).
 
+### Docker (Linux and Windows from a Linux host)
+
+A container with Rust, clang/LLVM and `cargo-xwin` builds both targets and can
+package the Windows release. Run from the repository root:
+
+```sh
+make bridge-image            # build the image (utilities/artisan_ble_to_websocket_bridge/Dockerfile)
+make bridge-test             # cargo test (Linux)
+make bridge-build-linux      # -> utilities/artisan_ble_to_websocket_bridge/target/release/artisan-ble-to-websocket-bridge
+make bridge-build-windows    # -> utilities/artisan_ble_to_websocket_bridge/target/x86_64-pc-windows-msvc/release/artisan-ble-to-websocket-bridge.exe
+make bridge-check-windows    # type-check the BLE/WinRT code (all targets)
+make bridge-package-windows  # full dist/ folder + artisan-ble-to-websocket-bridge-win64-v<version>.zip
+```
+
+Equivalent `docker compose` commands (also from the repository root):
+
+```sh
+docker compose run --rm bridge cargo test --locked
+docker compose run --rm bridge cargo build --release --locked
+docker compose run --rm -e RUSTFLAGS="-C target-feature=+crt-static" bridge \
+  cargo xwin build --release --locked --target x86_64-pc-windows-msvc
+docker compose run --rm bridge ./package_windows.sh
+```
+
+The repository is bind-mounted at `/project`, so artifacts are written to the
+host's `target/` and `dist/` trees. The cargo registry and the `xwin` MSVC
+CRT/SDK cache (`XWIN_ARCH=x86_64`) persist in named volumes; the image
+pre-downloads the CRT/SDK so the first build does not wait on it.
+
 ## Run
 
 ```bat
-tc4-ws-bridge.exe
+artisan-ble-to-websocket-bridge.exe
 ```
 
 It scans for `CUBEAN_ESP32` (or any device advertising the NUS service), connects,
@@ -142,12 +171,15 @@ Artisan: Device="WebSocket", Host=127.0.0.1, Port=8765, Path=/
 ### Machine profile installation
 
 A ready-made Artisan 5 machine profile is
-[`artisan/Machines/CuLink/tc4_websocket.aset`](artisan/Machines/CuLink/tc4_websocket.aset):
+[`../../artisan_config/Machines/Skywalker Cubean/cubean_websocket.aset`](../../artisan_config/Machines/Skywalker%20Cubean/cubean_websocket.aset):
 
-1. Copy the `Machines/CuLink` folder into the Artisan installation's
+1. Copy the `Machines/Skywalker Cubean` folder into the Artisan installation's
    `Machines` folder (next to `artisan.exe`; may require administrator rights).
 2. Restart Artisan, open the **Machines** menu, and choose
-   **CuLink → tc4_websocket**.
+   **Skywalker Cubean → cubean websocket**.
+
+(The `cubean_serial.aset` profile in the same folder is the USB-serial
+counterpart and is not used by the BLE/WebSocket bridge.)
 
 It configures the WebSocket device (id 111), channel nodes, extra device 112
 (Heat/Air), event names, and the two quantifiers. It also makes the layout
@@ -212,8 +244,9 @@ Reply (bridge → Artisan) within Artisan's 500 ms timeout:
   must define `[ExtraComm]` with one entry per extra device, because Artisan
   creates an extra serial-port object for every extra slot (even WebSocket
   ones). The shipped profile does this. If you loaded an older profile, replace
-  it, restart Artisan, and reselect **Machines → CuLink**; if the error
-  persists, use Artisan's **Config → Extra Devices → Reset** first. The error
+  it, restart Artisan, and reselect **Machines → Skywalker Cubean → cubean
+  websocket**; if the error persists, use Artisan's **Config → Extra Devices →
+  Reset** first. The error
   text reports `Extra-Serial=0 Extra-Devices=3 Extra-Temp=3` when a profile
   without `[ExtraDev]`/`[ExtraComm]` left Artisan's three default extra devices
   in place.
@@ -240,16 +273,17 @@ The script rebuilds the `win-x64` exe (via `cargo-xwin` on Linux, or `cargo` on
 Windows) with `+crt-static`, then stages and zips:
 
 ```
-dist/tc4-ws-bridge-win64/
-  tc4-ws-bridge.exe
-  Machines/CuLink/tc4_websocket.aset
+dist/artisan-ble-to-websocket-bridge-win64/
+  artisan-ble-to-websocket-bridge.exe
+  Machines/Skywalker Cubean/cubean_websocket.aset
   INSTALL-ARTISAN.txt
   README.md
   QUICKSTART.txt
-dist/tc4-ws-bridge-win64-v0.1.0.zip
+dist/artisan-ble-to-websocket-bridge-win64-v0.1.0.zip
 ```
 
-The script validates the Artisan profile (`artisan/validate_aset.py`) before
+The script validates the Artisan profile (`artisan/validate_aset.py`, with
+`PROFILE` pointing into `artisan_config/Machines/Skywalker Cubean/`) before
 packaging. Copy the folder or zip to the Windows PC. The archive is gitignored;
 re-run the script to refresh it.
 

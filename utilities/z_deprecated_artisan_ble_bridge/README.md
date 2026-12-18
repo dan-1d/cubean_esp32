@@ -1,4 +1,9 @@
-# artisan_ble_bridge
+# z_deprecated_artisan_ble_bridge
+
+> **Deprecated.** This utility has been superseded by
+> [`utilities/artisan_ble_to_websocket_bridge/`](../artisan_ble_to_websocket_bridge/README.md)
+> (Rust), which serves the TC4 stream directly to Artisan Scope's WebSocket
+> device without a virtual COM port. Retained for reference only.
 
 Bridges the Cubean ESP32's **TC4/HiBean stream over BLE (Nordic UART Service)**
 to a **serial port** that [Artisan Scope](https://artisan-scope.org/) can open in
@@ -16,7 +21,7 @@ python3 -m pip install -r requirements.txt
 ## Use (the common case: no options)
 
 ```sh
-python3 artisan_ble_bridge.py
+python3 z_deprecated_artisan_ble_bridge.py
 ```
 
 It scans for `CUBEAN_ESP32` (or any device advertising the NUS service),
@@ -46,7 +51,7 @@ install one of these virtual serial port programs and create a `pair` or `virtua
 Then start the bridge:
 
 ```bat
-py artisan_ble_bridge.py --serial COM10
+py z_deprecated_artisan_ble_bridge.py --serial COM10
 ```
 
 The bridge opens the port specified (`COM10`).
@@ -60,13 +65,13 @@ run `--list-ports` to see what Windows reports for each COM port.
 ## Options (only needed for exceptions)
 
 ```sh
-./artisan_ble_bridge.py --list              # list nearby BLE devices
-./artisan_ble_bridge.py --list-ports        # list serial ports + virtual-pair detection (diagnostics)
-./artisan_ble_bridge.py F4:12:FA:11:22:33   # pick a device by address or name
-./artisan_ble_bridge.py --serial COM10      # explicit port
-./artisan_ble_bridge.py --dummy             # test the serial side without hardware (CHAN + UNITS;C/F + READ)
-./artisan_ble_bridge.py -v --log bridge.log # verbose logging to a file
+./z_deprecated_artisan_ble_bridge.py --list              # list nearby BLE devices
+./z_deprecated_artisan_ble_bridge.py --list-ports        # list serial ports + virtual-pair detection (diagnostics)
+./z_deprecated_artisan_ble_bridge.py F4:12:FA:11:22:33   # pick a device by address or name
+./z_deprecated_artisan_ble_bridge.py --serial COM10      # explicit port
+./z_deprecated_artisan_ble_bridge.py --dummy             # test the serial side without hardware (CHAN + UNITS;C/F + READ)
+./z_deprecated_artisan_ble_bridge.py -v --log bridge.log # verbose logging to a file
 ```
 
-See [`../../docs/artisan_ble_bridge.md`](../../docs/artisan_ble_bridge.md) for
+See [`../../docs/z_deprecated_artisan_ble_bridge.md`](../../docs/z_deprecated_artisan_ble_bridge.md) for
 the full design and troubleshooting.

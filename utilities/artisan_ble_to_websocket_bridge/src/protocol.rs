@@ -145,7 +145,7 @@ mod tests {
 
     fn options() -> Options {
         use clap::Parser;
-        Options::parse_from(["tc4-ws-bridge", "--dummy"])
+        Options::parse_from(["artisan-ble-to-websocket-bridge", "--dummy"])
     }
 
     fn fresh_metrics() -> Metrics {

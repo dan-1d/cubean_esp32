@@ -9,10 +9,10 @@ use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
 
 use clap::Parser;
-use tc4_ws_bridge::config::Options;
-use tc4_ws_bridge::metrics::Metrics;
-use tc4_ws_bridge::tc4::Tc4Status;
-use tc4_ws_bridge::{poll, server};
+use artisan_ble_to_websocket_bridge::config::Options;
+use artisan_ble_to_websocket_bridge::metrics::Metrics;
+use artisan_ble_to_websocket_bridge::tc4::Tc4Status;
+use artisan_ble_to_websocket_bridge::{poll, server};
 
 #[tokio::test]
 async fn get_data_round_trip() {
@@ -27,7 +27,7 @@ async fn get_data_round_trip() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
     let port = listener.local_addr().expect("addr").port();
 
-    let opts = Options::parse_from(["tc4-ws-bridge", "--dummy"]);
+    let opts = Options::parse_from(["artisan-ble-to-websocket-bridge", "--dummy"]);
 
     let (command_tx, mut command_rx) = mpsc::channel::<String>(8);
     tokio::spawn(server::serve(
@@ -72,7 +72,7 @@ async fn dummy_source_round_trip() {
     let port = listener.local_addr().expect("addr").port();
 
     let opts = Options::parse_from([
-        "tc4-ws-bridge",
+        "artisan-ble-to-websocket-bridge",
         "--dummy",
         "--poll-ms",
         "20",

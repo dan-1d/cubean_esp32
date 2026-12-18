@@ -1,6 +1,11 @@
-# Artisan BLE bridge (`utilities/artisan_ble_bridge/`)
+# z_deprecated_artisan_ble_bridge (`utilities/z_deprecated_artisan_ble_bridge/`)
 
-`artisan_ble_bridge.py` exposes the Cubean ESP32's TC4/HiBean stream, delivered
+> **Deprecated.** Superseded by
+> [`utilities/artisan_ble_to_websocket_bridge/`](../utilities/artisan_ble_to_websocket_bridge/README.md)
+> — see [`artisan_ble_to_websocket_bridge.md`](artisan_ble_to_websocket_bridge.md).
+> Retained for reference only.
+
+`z_deprecated_artisan_ble_bridge.py` exposes the Cubean ESP32's TC4/HiBean stream, delivered
 over BLE **Nordic UART Service (NUS)**, as a **serial port** that
 [Artisan Scope](https://artisan-scope.org/) can open in TC4 mode.
 
@@ -54,7 +59,7 @@ pair, opens the lower-numbered end, and prints the port Artisan should use. If
 more than one pair exists, choose explicitly:
 
 ```bat
-py artisan_ble_bridge.py --serial COM10
+py z_deprecated_artisan_ble_bridge.py --serial COM10
 ```
 
 ## Automatic behaviour
@@ -72,26 +77,26 @@ py artisan_ble_bridge.py --serial COM10
 
 ```sh
 # common case: discover, connect, create/announce the serial port
-python3 artisan_ble_bridge.py
+python3 z_deprecated_artisan_ble_bridge.py
 
 # Linux/macOS output:
 #   Artisan serial port: /tmp/artisan_tc4
 
 # list devices, then target one by address
-python3 artisan_ble_bridge.py --list
-python3 artisan_ble_bridge.py F4:12:FA:11:22:33
+python3 z_deprecated_artisan_ble_bridge.py --list
+python3 z_deprecated_artisan_ble_bridge.py F4:12:FA:11:22:33
 
 # explicit serial endpoint (Windows virtual pair end, or a real /dev/tty*)
-python3 artisan_ble_bridge.py --serial COM10
+python3 z_deprecated_artisan_ble_bridge.py --serial COM10
 
 # Windows diagnostics: show COM ports with description/hwid + virtual guess
-python3 artisan_ble_bridge.py --list-ports
+python3 z_deprecated_artisan_ble_bridge.py --list-ports
 
 # validate the serial/Artisan side with no ESP32 or roaster present
-python3 artisan_ble_bridge.py --dummy
+python3 z_deprecated_artisan_ble_bridge.py --dummy
 
 # verbose logging to a file
-python3 artisan_ble_bridge.py -v --log bridge.log
+python3 z_deprecated_artisan_ble_bridge.py -v --log bridge.log
 ```
 
 `--dummy` implements the Artisan TC4 handshake locally, so you can confirm
@@ -103,7 +108,7 @@ Artisan receives data before connecting hardware:
 
 ## Requirements
 
-`utilities/artisan_ble_bridge/requirements.txt`:
+`utilities/z_deprecated_artisan_ble_bridge/requirements.txt`:
 
 ```
 bleak>=0.22

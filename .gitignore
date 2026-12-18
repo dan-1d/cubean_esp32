@@ -35,7 +35,7 @@ sdkconfig.production.s3-*
 target/
 
 # Packaged Windows release (rebuild with package_windows.sh)
-utilities/tc4_ws_bridge/dist/
+utilities/artisan_ble_to_websocket_bridge/dist/
 
 # Private Artisan Logs
 artisan_config/logs
