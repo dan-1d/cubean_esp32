@@ -29,7 +29,7 @@ The Bluetooth LE data stream encapsulates the underlying wire protocol between t
 ## Protocols between Roast Controller and System Controller
 The Cubean ESP32 System Controller supports the following protocols
 - TC4 via Bluetooth LE (HiBean)
-  - and to Artisan Scope using a COM-port pair software driver
+  - and to Artisan Scope using the Rust BLE-to-WebSocket bridge (`utilities/artisan_ble_to_websocket_bridge/`, Artisan WebSocket device)
 - TC4 via USB serial direct to host computer (Artisan Scope)
 
 ## PID temperature control
@@ -627,50 +627,31 @@ build to read the real roaster instead.
 Because the USB-Serial/JTAG port carries TC4, it cannot also be the log console;
 logs stay on UART0 for the simulated-roaster build. See `docs/usb_serial_artisan.md`.
 
-### Artisan BLE bridge
+### Artisan BLE to WebSocket bridge (Rust)
 
-`utilities/artisan_ble_bridge/artisan_ble_bridge.py` exposes the device's
-TC4/HiBean stream (the same NUS/ASCII dialect Artisan uses) as a serial port, so
-**Artisan Scope in TC4 mode** can connect to the ESP32 over Bluetooth LE. On
-Linux/macOS it creates a PTY and prints the path (plus a stable
-`/tmp/artisan_tc4` symlink); on Windows it uses one end of a virtual COM port
-pair (created with e.g. SerialTool or Virtual Serial Port Driver) and tells you
-which port to select in Artisan. With no
-arguments it auto-discovers `CUBEAN_ESP32`, bridges, and reconnects on its own.
+`utilities/artisan_ble_to_websocket_bridge/` is a self-contained Rust program
+that connects to the ESP32 over Bluetooth LE (Nordic UART Service), polls the
+firmware with `READ`, and serves the TC4/HiBean stream directly to **Artisan
+Scope's WebSocket device** (id 111) as a JSON server. No Python, .NET, or
+virtual COM-port driver is needed.
 
-```sh
-python3 -m pip install -r utilities/artisan_ble_bridge/requirements.txt
-python3 utilities/artisan_ble_bridge/artisan_ble_bridge.py            # common case
-python3 utilities/artisan_ble_bridge/artisan_ble_bridge.py --dummy    # no hardware
-```
-
-See `docs/artisan_ble_bridge.md` and
-`utilities/artisan_ble_bridge/README.md` for setup and options.
-
-### Artisan WebSocket bridge (Rust, Windows)
-
-`utilities/tc4_ws_bridge/` is a self-contained Rust program that connects to the
-ESP32 over BLE and serves the TC4 stream directly to **Artisan Scope's
-WebSocket device** (id 111) — no Python, .NET, or virtual COM-port driver is
-needed. It polls the firmware with `READ` and answers Artisan's JSON `getData`
-requests from a cached sample.
+The same crate builds for Linux (tests and `--dummy` mode; BLE input is
+compiled only for Windows) and Windows (BLE/WinRT). From the repository root,
+the Docker build container builds both targets:
 
 ```sh
-cd utilities/tc4_ws_bridge
-cargo test
-cargo build --release            # on Windows
-# or cross-compile from Linux:
-#   rustup target add x86_64-pc-windows-msvc
-#   RUSTFLAGS="-C target-feature=+crt-static" cargo xwin build --release --target x86_64-pc-windows-msvc
+make bridge-test             # cargo test (Linux)
+make bridge-build-linux      # Linux binary: target/release/artisan-ble-to-websocket-bridge
+make bridge-build-windows    # Windows .exe: cargo-xwin, +crt-static
+make bridge-package-windows  # staged Windows release zip in dist/
 ```
 
-Run `tc4-ws-bridge.exe`, then set Artisan → Device = **WebSocket**,
-Host `127.0.0.1`, Port `8765`, Path `/`, request command `getData`, and the node
-mapping `beanTemp` / `ambientTemp` (see the full table in the utility README).
-The bundled Artisan machine profile also exposes **heat** and **air** as extra
-channels and records them as automatic **Heat/Air events** via Artisan's
-Quantifiers.
-
-See `docs/tc4_ws_bridge.md` and `utilities/tc4_ws_bridge/README.md`.
+See [`utilities/artisan_ble_to_websocket_bridge/README.md`](utilities/artisan_ble_to_websocket_bridge/README.md)
+for full build/compile/run instructions, the option table, and Artisan setup
+(Device = **WebSocket**, Host `127.0.0.1`, Port `8765`, Path `/`, request
+command `getData`, and the `beanTemp` / `ambientTemp` node mapping). The bundled
+Artisan machine profile also exposes **heat** and **air** as extra channels and
+records them as automatic **Heat/Air events** via Artisan's Quantifiers. Design
+notes are in `docs/artisan_ble_to_websocket_bridge.md`.
 
 

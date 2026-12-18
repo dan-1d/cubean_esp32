@@ -2,8 +2,8 @@
 
 This is the second way to drive the roaster from a host: alongside HiBean over
 BLE, **Artisan Scope can open the ESP32-S3's USB port directly** and exchange the
-TC4 ASCII dialect over USB-Serial/JTAG. No `artisan_ble_bridge.py`, no virtual
-COM pair — just a USB cable. It is enabled by default
+TC4 ASCII dialect over USB-Serial/JTAG. No Python bridge and no virtual COM
+pair — just a USB cable. It is enabled by default
 (`CONFIG_CUBEAN_USB_SERIAL_ENABLE=y`) and runs **at the same time** as BLE: one
 roaster link and one bridge feed both transports, so a USB host (Artisan) and a
 BLE host (HiBean) share the same data and command state.
@@ -177,6 +177,16 @@ an existing `sdkconfig` automatically.
 3. Artisan writes `CHAN` / `READ` and reads `0,-1.0,<BT>,<heat>,<fan>` back; `OT1;…` etc.
    reach the roaster in full-control mode.
 
+> **The COM port is not stored in the machine profile.** `cubean_serial.aset`
+> deliberately omits `[SerialPort] comport`: Artisan reads that key with the
+> *current* port as its default (`settingsLoad`), so a hardcoded `COMx` would
+> overwrite every host's port when the profile is loaded. Set the port once via
+> **Config → Port... → ET/BT** — its Comm Port field is populated from the OS
+> port list — and Artisan remembers it. If that tab shows only "Settings for
+> non-Modbus devices", the selected device is a non-serial one (e.g. WebSocket
+> 111, left active by `cubean_websocket.aset`); switch back to the serial
+> profile first.
+
 The USB CDC baud rate is irrelevant (the host and ESP32-S3 negotiate the USB
 link); Artisan's "115200 8N1" setting is harmless.
 
@@ -185,7 +195,7 @@ link); Artisan's "115200 8N1" setting is harmless.
 | | BLE (HiBean) | Direct USB (Artisan) |
 |---|---|---|
 | Host connection | Bluetooth LE (NUS) | USB cable |
-| Host tooling | `artisan_ble_bridge.py` | none |
+| Host tooling | `artisan_ble_to_websocket_bridge` | none |
 | ESP32 transport | `cubean_ble_stream` | `cubean_usb_serial_stream` |
 | TC4 codec / bridge | shared | shared |
 | Runs simultaneously | yes — one bridge, one roaster link | yes |

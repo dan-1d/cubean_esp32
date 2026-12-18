@@ -24,6 +24,34 @@ services:
       - .:/project
       - ccache:/home/dev/.ccache
 
+  # Build the Rust utilities/artisan_ble_to_websocket_bridge bridge for Linux and Windows x64.
+  #   docker compose run --rm bridge cargo test --locked
+  #   docker compose run --rm bridge cargo build --release --locked
+  #   docker compose run --rm -e RUSTFLAGS="-C target-feature=+crt-static" \
+  #     bridge cargo xwin build --release --locked --target x86_64-pc-windows-msvc
+  # The Makefile wraps these as `make bridge-test`, `make bridge-build-linux`
+  # and `make bridge-build-windows` (see utilities/artisan_ble_to_websocket_bridge/Dockerfile).
+  bridge:
+    build:
+      context: .
+      dockerfile: utilities/artisan_ble_to_websocket_bridge/Dockerfile
+      target: dev
+      args:
+        USER_UID: ${HOST_UID:-1000}
+        USER_GID: ${HOST_GID:-1000}
+    image: cubean-artisan-ble-to-websocket-bridge:latest
+    working_dir: /project/utilities/artisan_ble_to_websocket_bridge
+    tty: true
+    stdin_open: true
+    environment:
+      CARGO_HOME: /home/dev/.cargo
+      XWIN_CACHE_DIR: /home/dev/.cache/xwin
+      XWIN_ARCH: x86_64
+    volumes:
+      - .:/project
+      - cargo:/home/dev/.cargo
+      - xwin:/home/dev/.cache/xwin
+
   # Flash / monitor the roaster over its USB-serial/JTAG port.
   #   docker compose --profile flash run --rm flash python -m esptool \
   #     --chip esp32s3 --port /dev/ttyACM0 write-flash @flash_args
@@ -64,3 +92,6 @@ services:
 
 volumes:
   ccache:
+  # Cargo registry/git cache and cargo-xwin MSVC CRT/SDK cache for the bridge.
+  cargo:
+  xwin:

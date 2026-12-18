@@ -1,6 +1,6 @@
 # TC4 BLE → Artisan WebSocket bridge
 
-`utilities/tc4_ws_bridge/` is a Rust program for Windows that connects to the
+`utilities/artisan_ble_to_websocket_bridge/` is a Rust program for Windows that connects to the
 CuLink ESP32 over Bluetooth LE and serves the TC4 data to
 [Artisan Scope](https://artisan-scope.org/) as its **WebSocket** device
 (device id 111).
@@ -11,7 +11,7 @@ virtual COM-port driver, or a .NET runtime.
 ## Data flow
 
 ```
- CuLink ESP32                      tc4-ws-bridge (Windows)                Artisan Scope
+ CuLink ESP32                      artisan-ble-to-websocket-bridge (Windows)                Artisan Scope
 ┌───────────────┐   BLE NUS      ┌──────────────────────────────┐      ┌────────────────┐
 │ TC4 respond to │   TX notify    │  btleplug (WinRT) BLE central │      │  WebSocket     │
 │ READ with      │ ─────────────► │  line buffer -> TC4 parser    │      │  device (111)  │
@@ -84,11 +84,12 @@ changes. The shipped machine profile configures this; `--dummy` varies both
 values so the behaviour can be tested without hardware.
 
 The Artisan machine profile
-(`utilities/tc4_ws_bridge/artisan/Machines/CuLink/tc4_websocket.aset`) is a
+(`artisan_config/Machines/Skywalker Cubean/cubean_websocket.aset`) is a
 QSettings INI machine profile for Artisan 5. Install it by copying the
-`Machines/CuLink` folder into the Artisan installation's `Machines` folder and
-selecting it from the **Machines** menu. Do not use *File → Load Settings*: that
-path requires a top-level `Mode` key, which machine profiles intentionally omit.
+`Machines/Skywalker Cubean` folder into the Artisan installation's `Machines`
+folder and selecting **Skywalker Cubean → cubean websocket** from the
+**Machines** menu. Do not use *File → Load Settings*: that path requires a
+top-level `Mode` key, which machine profiles intentionally omit.
 The profile includes `[ExtraComm]` with one entry per extra device, because
 Artisan's sampling loop requires `len(extraser) == len(extradevices) ==
 len(extratimex)`; a missing `[ExtraComm]` raises “extra devices lengths don't
@@ -142,4 +143,4 @@ the Fuji PID and Omega HH806AU drivers. The WebSocket tab's own `machineID`
 * Hardware validation (scan → connect → notify → `READ`) must run on Windows.
 
 Build, run, and Artisan setup instructions are in
-[`utilities/tc4_ws_bridge/README.md`](../utilities/tc4_ws_bridge/README.md).
+[`utilities/artisan_ble_to_websocket_bridge/README.md`](../utilities/artisan_ble_to_websocket_bridge/README.md).

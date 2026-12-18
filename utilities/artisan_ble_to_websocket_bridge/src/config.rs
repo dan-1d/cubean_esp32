@@ -26,7 +26,7 @@ impl Units {
 /// Bridge CuLink's TC4/BLE stream into Artisan Scope's WebSocket device.
 #[derive(Debug, Clone, Parser)]
 #[command(
-    name = "tc4-ws-bridge",
+    name = "artisan-ble-to-websocket-bridge",
     version,
     about = "Bridge CuLink TC4 data from BLE NUS to Artisan Scope's WebSocket device"
 )]

@@ -101,7 +101,9 @@ PROD_SDKCONFIG_DEFAULTS ?= sdkconfig.defaults;sdkconfig.board-$(BOARD).defaults;
         flash-roastersim monitor-roastersim flash-monitor-roastersim erase size clean fullclean fmt lint check-port test-pid test-tc4 test-temperature-decode test-mock-roaster test-led \
         test-curve-toggle test-usb-lines \
         configure-qemu run-qemu console-qemu menuconfig-qemu sim-qemu run-sim-qemu-reuse \
-        configure-production build-production menuconfig-production flash-production
+        configure-production build-production menuconfig-production flash-production \
+        bridge-image bridge-shell bridge-test bridge-build bridge-build-linux \
+        bridge-build-windows bridge-check-windows bridge-package-windows
 
 help: ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -115,6 +117,34 @@ shell: ## open a bash shell inside the build environment
 
 idf: ## run an arbitrary idf.py command: make idf ARGS="--version"
 	$(COMPOSE) run --rm idf idf.py $(ARGS)
+
+# ---------------------------------------------------------------------------
+# Rust utility: utilities/artisan_ble_to_websocket_bridge (Linux + Windows x64 cross-build)
+# ---------------------------------------------------------------------------
+bridge-image: ## build the Rust artisan_ble_to_websocket_bridge image (Linux + Windows x64 toolchains)
+	$(COMPOSE) build bridge
+
+bridge-shell: ## open a bash shell in the artisan_ble_to_websocket_bridge build environment
+	$(COMPOSE) run --rm bridge
+
+bridge-test: ## run the artisan_ble_to_websocket_bridge test suite (Linux, no device needed)
+	$(COMPOSE) run --rm bridge cargo test --locked
+
+bridge-build-linux: ## build the Linux artisan-ble-to-websocket-bridge binary (target/release/artisan-ble-to-websocket-bridge)
+	$(COMPOSE) run --rm bridge cargo build --release --locked
+
+bridge-build-windows: ## cross-build artisan-ble-to-websocket-bridge.exe for Windows x64 (cargo-xwin, +crt-static)
+	$(COMPOSE) run --rm -e RUSTFLAGS="-C target-feature=+crt-static" bridge \
+	  cargo xwin build --release --locked --target x86_64-pc-windows-msvc
+
+bridge-check-windows: ## type-check the Windows BLE/WinRT build (all targets)
+	$(COMPOSE) run --rm bridge \
+	  cargo xwin check --locked --target x86_64-pc-windows-msvc --all-targets
+
+bridge-package-windows: ## build and zip the Windows release package (dist/artisan-ble-to-websocket-bridge-win64-v*.zip)
+	$(COMPOSE) run --rm bridge ./package_windows.sh
+
+bridge-build: bridge-build-linux bridge-build-windows ## build both the Linux and Windows binaries
 
 set-target: ## select the chip target and regenerate sdkconfig (default esp32s3)
 	$(COMPOSE) run --rm idf idf.py -B $(BUILD_DIR) \

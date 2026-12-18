@@ -1,5 +1,5 @@
 [package]
-name = "tc4-ws-bridge"
+name = "artisan-ble-to-websocket-bridge"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
@@ -8,11 +8,11 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [lib]
-name = "tc4_ws_bridge"
+name = "artisan_ble_to_websocket_bridge"
 path = "src/lib.rs"
 
 [[bin]]
-name = "tc4-ws-bridge"
+name = "artisan-ble-to-websocket-bridge"
 path = "src/main.rs"
 
 [dependencies]

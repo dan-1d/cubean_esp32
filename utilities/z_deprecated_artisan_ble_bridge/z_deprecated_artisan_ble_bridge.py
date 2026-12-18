@@ -24,7 +24,7 @@ Serial endpoints:
     the Python standard library, bleak and pyserial are used.
 
 Run with no arguments for the common case:
-    python3 artisan_ble_bridge.py
+    python3 z_deprecated_artisan_ble_bridge.py
 """
 
 from __future__ import annotations
@@ -100,7 +100,7 @@ class Logger:
             return
         if level == "DEBUG" and not self._verbose:
             return
-        line = f"[{time.monotonic() - self._t0:8.3f}] {level:<5s} artisan_ble_bridge: {message}\n"
+        line = f"[{time.monotonic() - self._t0:8.3f}] {level:<5s} z_deprecated_artisan_ble_bridge: {message}\n"
         try:
             self._sink.write(line)
             self._sink.flush()
@@ -760,7 +760,7 @@ async def run_async(args: argparse.Namespace, endpoint: SerialEndpoint, logger: 
 # ---------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="artisan_ble_bridge",
+        prog="z_deprecated_artisan_ble_bridge",
         description="Bridge the Cubean ESP32 (TC4/HiBean over BLE NUS) to a serial "
         "port that Artisan Scope can open in TC4 mode.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,

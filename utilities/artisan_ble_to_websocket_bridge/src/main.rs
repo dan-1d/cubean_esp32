@@ -1,4 +1,4 @@
-//! `tc4-ws-bridge` entry point.
+//! `artisan-ble-to-websocket-bridge` entry point.
 
 use std::sync::Arc;
 
@@ -8,9 +8,9 @@ use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tracing_subscriber::EnvFilter;
 
-use tc4_ws_bridge::config::Options;
-use tc4_ws_bridge::metrics::Metrics;
-use tc4_ws_bridge::{poll, server};
+use artisan_ble_to_websocket_bridge::config::Options;
+use artisan_ble_to_websocket_bridge::metrics::Metrics;
+use artisan_ble_to_websocket_bridge::{poll, server};
 
 #[tokio::main]
 async fn main() -> Result<()> {
