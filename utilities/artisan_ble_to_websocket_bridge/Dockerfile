@@ -92,10 +92,11 @@ RUN set -eux; \
 # Per-user cargo home (registry/git caches on a named volume) while rustup and
 # the toolchain stay in the base image's /usr/local/{rustup,cargo}. The xwin
 # MSVC CRT/SDK cache is pre-populated below. XWIN_ARCH=x86_64 keeps the cache
-# to the single architecture we build (the default also fetches aarch64).
+# to the single architecture we build (the default also fetches  aarch64).
 ENV CARGO_HOME=/home/dev/.cargo \
     XWIN_CACHE_DIR=/home/dev/.cache/xwin \
-    XWIN_ARCH=x86_64
+    XWIN_ARCH=x86_64 \
+    PATH="/usr/local/cargo/bin:/usr/local/rustup/bin:${PATH}"
 
 USER dev
 
