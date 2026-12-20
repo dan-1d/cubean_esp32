@@ -57,6 +57,8 @@ jobs:
       - name: Build and package the Windows Artisan BLE bridge
         run: |
           docker build \
+            --build-arg USER_UID="$(id -u)" \
+            --build-arg USER_GID="$(id -g)" \
             -f utilities/artisan_ble_to_websocket_bridge/Dockerfile \
             --target dev \
             -t cubean-artisan-ble-bridge-build .
