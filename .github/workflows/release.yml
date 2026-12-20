@@ -64,7 +64,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/project" \
             -w /project/utilities/artisan_ble_to_websocket_bridge \
             cubean-artisan-ble-bridge-build \
-            bash -lc 'cargo test --locked && ./package_windows.sh'
+            bash -lc 'export PATH=/usr/local/cargo/bin:/usr/local/rustup/bin:$PATH; cargo test --locked && ./package_windows.sh'
           cp utilities/artisan_ble_to_websocket_bridge/dist/*.zip dist/
 
       - name: Create checksums
