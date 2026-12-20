@@ -1,0 +1,81 @@
+name: Build and publish release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build release assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af --volumes || true
+          df -h
+
+      - name: Build production ESP32-S3 firmware
+        run: |
+          docker pull espressif/idf:v6.1.1
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/project" \
+            -w /project \
+            espressif/idf:v6.1.1 \
+            idf.py -B build-production \
+              -D IDF_TARGET=esp32s3 \
+              -D SDKCONFIG=sdkconfig.production \
+              -D SDKCONFIG_DEFAULTS='sdkconfig.defaults;sdkconfig.board-s3-zero.defaults;sdkconfig.production.defaults' \
+              build
+
+          firmware_dir=dist/firmware
+          mkdir -p "$firmware_dir/bootloader" "$firmware_dir/partition_table"
+          cp build-production/bootloader/bootloader.bin "$firmware_dir/bootloader/"
+          cp build-production/partition_table/partition-table.bin "$firmware_dir/partition_table/"
+          cp build-production/cubean_esp32.bin "$firmware_dir/"
+          cp build-production/flash_args "$firmware_dir/"
+          cp build-production/flasher_args.json "$firmware_dir/"
+          cat > "$firmware_dir/README.txt" <<'README'
+          CuLink production firmware for the Waveshare ESP32-S3-Zero (esp32s3).
+          Built with ESP-IDF v6.1.1 using sdkconfig.production.defaults.
+
+          The bundle contains the application, bootloader, partition table and
+          ESP-IDF flash arguments. To flash with ESP-IDF/esptool, run from this
+          directory: idf.py write-flash @flash_args
+          README
+          tar -czf "dist/cubean-esp32-s3-zero-production-${GITHUB_REF_NAME}.tar.gz" -C dist firmware
+
+      - name: Build and package the Windows Artisan BLE bridge
+        run: |
+          docker build \
+            -f utilities/artisan_ble_to_websocket_bridge/Dockerfile \
+            --target dev \
+            -t cubean-artisan-ble-bridge-build .
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/project" \
+            -w /project/utilities/artisan_ble_to_websocket_bridge \
+            cubean-artisan-ble-bridge-build \
+            bash -lc 'cargo test --locked && ./package_windows.sh'
+          cp utilities/artisan_ble_to_websocket_bridge/dist/*.zip dist/
+
+      - name: Create checksums
+        run: sha256sum dist/*.tar.gz dist/*.zip > dist/SHA256SUMS
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS
